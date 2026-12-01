@@ -700,6 +700,15 @@ function del(email){
     deletedAt:firebase.database.ServerValue.TIMESTAMP
   }).then(()=>setTimeout(()=>ref.remove().catch(()=>{}),700)).catch(e=>alert("خطأ: "+e.message));
 }
+/* 1.99.107: ميزة «الربط أونلاين» لتطبيق الأستاذ — تُباع منفصلة، غير مفعّلة افتراضياً */
+function setOnlineSync(email,on){
+  if(!confirm(on?"🌐 تفعيل «الربط أونلاين» لهذا الزبون؟\nيستطيع معلموه مزامنة تطبيق الأستاذ من أي مكان عبر الإنترنت.\nيصله التفعيل عند فتح البرنامج أو خلال ساعة.":"إيقاف «الربط أونلاين» لهذا الزبون؟\nيبقى الربط بالواي فاي كما هو."))return;
+  db.ref("activation/accounts/"+emailKey(email)).update({onlineSync:!!on,onlineSyncAt:firebase.database.ServerValue.TIMESTAMP}).catch(e=>alert("خطأ: "+e.message));
+}
+function setOnlineMode(email,mode){
+  if(!confirm(mode==="live"?"⚡ تحويل الربط أونلاين لهذا الزبون إلى «فوري»؟\n(جهاز المدرسة يبقى متصلاً دائماً — يستهلك اتصالاً متزامناً من حد Firebase)":"تحويله إلى «دوري» (كل دقيقة تقريباً)؟"))return;
+  db.ref("activation/accounts/"+emailKey(email)).update({onlineSyncMode:mode==="live"?"live":null}).catch(e=>alert("خطأ: "+e.message));
+}
 function setPaid(email,amount){db.ref("activation/accounts/"+emailKey(email)).update({paidAmount:amount});}
 function setPhone(email,phone){db.ref("activation/accounts/"+emailKey(email)).update({phone:normIraqPhone(phone)});}
 function waLink(phone){
@@ -1014,6 +1023,9 @@ function renderTable(list,title){
       ${isReset
         ?`<button class="btn violet small" onclick="resetPassword(${jsEm})">🔑 إرسال الرمز</button><button class="btn ghost small" onclick="clearReset(${jsEm})" title="إلغاء الطلب">✕</button>`
         :`<button class="btn violet small" onclick="resetPassword(${jsEm})" title="استعادة كلمة السر">🔑</button>`}
+      ${r.onlineSync===true
+        ?`<button class="btn success small" onclick="setOnlineSync(${jsEm},false)" title="الربط أونلاين لتطبيق الأستاذ مفعّل — اضغط للإيقاف">🌐 أونلاين ✓</button>`
+        :`<button class="btn ghost small" onclick="setOnlineSync(${jsEm},true)" title="تفعيل الربط أونلاين لتطبيق الأستاذ (ميزة مدفوعة)">🌐 أونلاين</button>`}
       ${!isStopped?`<button class="btn warn small" onclick="stopAccount(${jsEm})">⏹ إيقاف</button>`:""}
       <button class="btn danger small" onclick="del(${jsEm})">🗑 حذف</button>
     </div>`;
