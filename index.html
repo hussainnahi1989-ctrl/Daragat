@@ -18833,7 +18833,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.104";
+  const APP_VERSION = "1.99.106";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -19721,7 +19721,8 @@ window.ABOUT_SUPPORT_PHONE = ABOUT_SUPPORT_PHONE;
       if(!win || win.__nbZS) return; var d = win.document; if(!d || !d.body) return;
       /* 1.99.3: التصحيح لتطبيق الويندوز فقط (محرك Electron 22). على الأندرويد والمتصفحات تبقى الطباعة كما في 1.97 تماماً */
       var ua = String(navigator.userAgent || ''), nat = window.DaragatNative;
-      if(!(/Electron\//i.test(ua) || (nat && nat.platform === 'windows'))) return;
+      /* 1.99.105: يُفعَّل في كل المنصات — الفحص التالي لا يغيّر شيئاً إلا إذا كان المحرك قديماً فعلاً (كروم/WebView قبل 128)، وهو سبب انزياح الجدول واختفائه في PDF على بعض أجهزة الأندرويد */
+      void ua; void nat;
       var a = d.createElement('div'); a.style.cssText = 'position:absolute;left:0;top:0;zoom:0.5;visibility:hidden;pointer-events:none';
       var b = d.createElement('div'); b.style.cssText = 'width:100px;height:10px'; a.appendChild(b); d.body.appendChild(a);
       var w = b.getBoundingClientRect().width; a.parentNode.removeChild(a);
@@ -20480,7 +20481,8 @@ window.ABOUT_SUPPORT_PHONE = ABOUT_SUPPORT_PHONE;
     if(PDF_BUSY) return;
     PDF_BUSY = true; pdfToast('جاري إنشاء ملف PDF حقيقي…');
     try{
-      var blob = await buildPdfFromSnapshot(frameSnapshot(frame), filename);
+      var rfr = null; try{ if(window.nbRasterFrameFor) rfr = await window.nbRasterFrameFor(frame); }catch(e){ rfr = null; } /* 1.99.106 */
+      var blob; try{ blob = await buildPdfFromSnapshot(frameSnapshot(rfr || frame), filename); }finally{ if(rfr) try{ rfr.remove(); }catch(e){} }
       var saved = await pdfStoreBlob(blob, filename || pdfSafeName('طباعة'), destination);
       if(saved === 'saved') pdfToast('تم حفظ ملف PDF بنجاح.');
       else if(saved === false) pdfToast('تم إلغاء حفظ الملف.');
@@ -20492,7 +20494,8 @@ window.ABOUT_SUPPORT_PHONE = ABOUT_SUPPORT_PHONE;
   }
   async function downloadPdfFromPrintFrame(frame, filename, destination){
     if(!frame || !frame.contentDocument) throw new Error('نافذة الطباعة غير جاهزة');
-    var blob = await buildPdfFromSnapshot(frameSnapshot(frame), filename);
+    var rfr = null; try{ if(window.nbRasterFrameFor) rfr = await window.nbRasterFrameFor(frame); }catch(e){ rfr = null; } /* 1.99.106 */
+    var blob; try{ blob = await buildPdfFromSnapshot(frameSnapshot(rfr || frame), filename); }finally{ if(rfr) try{ rfr.remove(); }catch(e){} }
     return await pdfStoreBlob(blob, filename || pdfSafeName('طباعة'), destination);
   }
   async function pdfFromSnapshotWithSave(snap, filename){
@@ -48893,6 +48896,12 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.106','1 كانون الأول 2026',[
+  ['📄','PDF بطاقات النتائج على الأندرويد مطابق للمعاينة','على الأندرويد صار ملف PDF لبطاقات النتائج يُصوَّر ورقةً ورقة كما يعرضها الجهاز نفسه في المعاينة، فلا ينزاح الجدول ولا يغطي الباركود والتواقيع ولا تتراكب الكلمات مهما كان نوع المتصفح أو خطوط الجهاز. الباركود يبقى حاداً وقابلاً للقراءة.']
+ ]],
+ ['1.99.105','1 كانون الأول 2026',[
+  ['📄','بطاقات النتائج في PDF والطباعة على الأجهزة الأقدم','على بعض أجهزة الأندرويد (متصفح أو WebView أقدم) كان جدول الدرجات ينزاح ويكبر في ملف PDF فيغطي الباركود والتواقيع ويختفي في الصفحات التالية. صار القياس موحّداً فيبقى الجدول في مكانه وتخرج كل البطاقات كاملة كما في المعاينة.']
+ ]],
  ['1.99.104','1 كانون الأول 2026',[
   ['🗓️','إلغاء شهر كانون الثاني','الفصل الأول للخامس والسادس الابتدائي صار: تشرين الأول، تشرين الثاني، كانون الأول — في سجل المعلم وبطاقات النتائج والسجل الوسطي وسجل النسب وسجل المستويات وقوائم الامتحانات وتطبيق الأستاذ. معدل الفصل الأول يُحسب من هذه الأشهر الثلاثة.','سجل المعلم / إصدار النتائج'],
   ['🖨️','بطاقات النتائج كاملة في الطباعة','إن كان ارتفاع الصفوف المعدّل في المعاينة يُخفي جزءاً من البطاقة (الباركود أو التواقيع) يُضبط تلقائياً قبل الطباعة وPDF إلى أقصى ارتفاع تتسع له البطاقة.','إصدار النتائج ← طباعة']
@@ -54859,6 +54868,7 @@ function own(e){ for(var n=e.firstChild;n;n=n.nextSibling){ if(n.nodeType===3&&/
 function clipBoxes(e,c,win){ var out=[], a=e.parentElement; while(a&&a!==c.parentElement){ var cs=win.getComputedStyle(a); if(cs.overflow!=='visible'||cs.overflowY!=='visible') out.push(a.getBoundingClientRect()); if(a===c) break; a=a.parentElement; } return out; }
 function excess(c,win){
   win=win||c.ownerDocument.defaultView;
+  try{ if(win&&win!==window&&window.nbZoomShim) window.nbZoomShim(win); }catch(e){} /* 1.99.105: قياس موحّد على المحركات القديمة */
   var cr=c.getBoundingClientRect(); if(!cr.height||!cr.width) return 0;
   var ts=[].filter.call(c.querySelectorAll('table'),function(t){ return !(t.parentElement&&t.parentElement.closest('table')); }); if(!ts.length) return 0;
   var worst=0, rs=[];
@@ -54907,6 +54917,98 @@ function wrap(){
   });
 }
 wrap(); window.addEventListener('load',function(){ setTimeout(wrap,800); setTimeout(wrap,3000); }); setInterval(wrap,4000);
+})();
+
+</script>
+<script>
+/* ===== nb-v1.99.106: ملف PDF لبطاقات النتائج على الأندرويد = صورة مطابقة للمعاينة =====
+   على الأندرويد يختلف محرك العرض من جهاز لآخر (كروم/WebView قديم، خطوط الجهاز)، فكان مولّد PDF يعيد رسم البطاقة عنصراً عنصراً
+   بقياسات الجهاز فينزاح الجدول ويكبر ويغطي الباركود والتواقيع وتتراكب الكلمات. الآن كل ورقة تُصوَّر كما يعرضها الجهاز نفسه
+   (نفس تخطيط المعاينة والطباعة)، والباركود يُوضع فوقها صورةً حادة. الحاسوب والويندوز بلا تغيير. */
+(function(){
+'use strict';
+function isAndroid(){
+  try{ var ua=String(navigator.userAgent||''), n=window.DaragatNative;
+    if(/Electron\//i.test(ua)||(n&&n.platform==='windows')) return false;
+    if(/Android/i.test(ua)||!!(n&&n.platform==='android')||!!window.AndroidDaragat) return true;
+    try{ var uad=navigator.userAgentData; if(uad&&/Android/i.test(uad.platform||'')) return true; }catch(e){}
+    /* كروم الأجهزة اللوحية بوضع «موقع سطح المكتب» يخفي كلمة Android: لينكس مع شاشة لمس */
+    if(/Linux|X11/i.test(ua)&&!/CrOS/i.test(ua)&&(navigator.maxTouchPoints||0)>0) return true;
+    return legacyZoom();
+  }catch(e){ return false; }
+}
+function legacyZoom(){
+  try{ if(legacyZoom.v!=null) return legacyZoom.v; var d=document, a=d.createElement('div'); a.style.cssText='position:absolute;left:0;top:0;zoom:0.5;visibility:hidden;pointer-events:none';
+    var b=d.createElement('div'); b.style.cssText='width:100px;height:10px'; a.appendChild(b); d.body.appendChild(a); var w=b.getBoundingClientRect().width; a.remove(); return (legacyZoom.v=(w>75)); }catch(e){ return false; }
+}
+window.nbRasterPdfOn=function(){ try{ if(localStorage.getItem('nbRasterPdf')==='0') return false; if(localStorage.getItem('nbRasterPdf')==='1') return true; }catch(e){} return isAndroid(); };
+var PX=25.4/96;
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function pagesOf(d){ return [].filter.call(d.querySelectorAll('#pages > .page, #pages > * > .page'),function(p){ return p.offsetWidth>50&&p.offsetHeight>50; }); }
+function shoot(d,pg,k){
+  var win=d.defaultView;
+  return new Promise(function(res,rej){
+    var R=pg.getBoundingClientRect(), W=Math.round(pg.offsetWidth), H=Math.round(pg.offsetHeight), qrs=[];
+    [].forEach.call(pg.querySelectorAll('.qr img,.qr-box img,.mq img'),function(im){ var r=im.getBoundingClientRect(); if(r.width<4||r.height<4) return; qrs.push({src:im.getAttribute('src'),x:(r.left-R.left)*PX,y:(r.top-R.top)*PX,w:r.width*PX,h:r.height*PX}); });
+    var cl=pg.cloneNode(true);
+    /* اللوحات (canvas) لا تُنسخ برسمها: تُستبدل بصورها */
+    var oc=pg.querySelectorAll('canvas'), cc=cl.querySelectorAll('canvas');
+    [].forEach.call(cc,function(c,i){ try{ var im=d.createElement('img'); im.src=oc[i].toDataURL('image/png'); im.setAttribute('style',(oc[i].getAttribute('style')||'')+';width:'+oc[i].offsetWidth+'px;height:'+oc[i].offsetHeight+'px'); im.className=oc[i].className; c.parentNode.replaceChild(im,c); }catch(e){} });
+    [].forEach.call(cl.querySelectorAll('.qr img,.qr-box img,.mq img'),function(im){ im.style.visibility='hidden'; });
+    [].forEach.call(cl.querySelectorAll('script'),function(s){ s.remove(); });
+    cl.style.margin='0';
+    var css=[].map.call(d.querySelectorAll('style'),function(x){ return x.disabled?'':x.textContent; }).join('\n').replace(/@page\s*\{[^}]*\}/g,'');
+    var hc=d.documentElement.className||'', bc=d.body.className||'';
+    var xh=new XMLSerializer().serializeToString(cl);
+    var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject x="0" y="0" width="'+W+'" height="'+H+'">'+
+      '<html xmlns="http://www.w3.org/1999/xhtml" dir="rtl" lang="ar" class="'+esc(hc)+'"><head><style>'+css.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</style></head>'+
+      '<body class="'+esc(bc)+'" style="margin:0;padding:0;background:#fff;width:'+W+'px;height:'+H+'px;overflow:hidden"><div id="pages" style="margin:0;padding:0;zoom:1">'+xh+'</div></body></html></foreignObject></svg>';
+    var img=new Image();
+    img.onload=function(){
+      try{
+        var cv=document.createElement('canvas'); cv.width=Math.round(W*k); cv.height=Math.round(H*k);
+        var x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,cv.width,cv.height); x.drawImage(img,0,0,cv.width,cv.height);
+        var src=cv.toDataURL('image/jpeg',0.9); if(src.length<5000) return rej(new Error('empty'));
+        res({src:src,qrs:qrs,wMm:W*PX,hMm:H*PX});
+      }catch(e){ rej(e); }
+    };
+    img.onerror=function(){ rej(new Error('svg-load')); };
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+    void win;
+  });
+}
+function rasterHtml(title,shots){
+  var snap=function(v){ return [148,210,297,420].reduce(function(a,c){ return Math.abs(v-c)<2.5?c:a; },v); }, w=snap(shots[0].wMm), h=snap(shots[0].hMm);
+  var body=shots.map(function(s){ return '<section class="page" style="position:relative;width:'+w.toFixed(2)+'mm;height:'+h.toFixed(2)+'mm;overflow:hidden;page-break-after:always;break-after:page;margin:0"><img src="'+s.src+'" alt="" style="position:absolute;left:0;top:0;width:'+w.toFixed(2)+'mm;height:'+h.toFixed(2)+'mm">'+
+    s.qrs.map(function(q){ return '<img src="'+q.src+'" alt="QR" style="position:absolute;left:'+q.x.toFixed(2)+'mm;top:'+q.y.toFixed(2)+'mm;width:'+q.w.toFixed(2)+'mm;height:'+q.h.toFixed(2)+'mm;image-rendering:pixelated">'; }).join('')+'</section>'; }).join('');
+  return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>'+esc(title)+'</title><style>@page{size:'+w.toFixed(2)+'mm '+h.toFixed(2)+'mm;margin:0}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{margin:0;padding:0;background:#fff}.page:last-child{page-break-after:auto!important;break-after:auto!important}</style></head><body data-nb-raw="1"><div id="pages">'+body+'</div></body></html>';
+}
+function loadFrame(html,wMm,hMm){
+  return new Promise(function(res){
+    var f=document.createElement('iframe'); f.setAttribute('aria-hidden','true');
+    f.style.cssText='position:fixed;left:-10000px;top:0;width:'+wMm+'mm;height:'+hMm+'mm;border:0;background:#fff';
+    document.body.appendChild(f); var d=f.contentDocument; d.open(); d.write(html); d.close();
+    var imgs=[].slice.call(d.images), left=imgs.length, done=false, fin=function(){ if(!done){ done=true; setTimeout(function(){ res(f); },150); } };
+    if(!left) fin(); imgs.forEach(function(im){ if(im.complete){ if(--left<=0) fin(); } else im.onload=im.onerror=function(){ if(--left<=0) fin(); }; });
+    setTimeout(fin,10000);
+  });
+}
+function rasterCards(frame){
+  var d=frame.contentDocument, win=frame.contentWindow;
+  try{ if(window.nbZoomShim) window.nbZoomShim(win); }catch(e){}
+  try{ if(window.nbCardFitDoc) window.nbCardFitDoc(d); }catch(e){}
+  var pages=pagesOf(d); if(!pages.length) return Promise.reject(new Error('no-pages'));
+  var k=pages.length>20?1.6:2, out=[];
+  return pages.reduce(function(p,pg){ return p.then(function(){ return shoot(d,pg,k).then(function(r){ out.push(r); }); }); },Promise.resolve()).then(function(){ return out; });
+}
+window.nbRasterCards=rasterCards;
+/* يُستدعى من مولّد PDF: إن كانت أوراق بطاقات نتائج على الأندرويد يعيد إطاراً جديداً بصور الأوراق، وإلا null */
+window.nbRasterFrameFor=function(frame){
+  var d=null; try{ d=frame&&(frame.contentDocument||(frame.contentWindow&&frame.contentWindow.document)); }catch(e){}
+  if(!window.nbRasterPdfOn()||!d||!d.body||d.body.hasAttribute('data-nb-raw')||!d.querySelector('#pages .page .card')) return Promise.resolve(null);
+  return rasterCards(frame).then(function(shots){ var hh=rasterHtml(d.title||'نتائج الطلاب',shots), m=hh.match(/size:([\d.]+)mm ([\d.]+)mm/); return loadFrame(hh,+m[1],+m[2]); },
+    function(e){ try{ console.warn('nb219 raster → DOM PDF',e); }catch(_){} return null; });
+};
 })();
 
 </script>
