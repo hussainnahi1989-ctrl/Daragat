@@ -18833,7 +18833,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.102";
+  const APP_VERSION = "1.99.103";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -27286,7 +27286,7 @@ function grid(table){ /* خريطة الأعمدة المنطقية لكل خل�
   return {map:map,n:n};
 }
 function cellsOfCol(table,c){ var g=grid(table), out=[]; g.map.forEach(function(v,cell){ if(v.c===c&&v.cs===1) out.push(cell); }); return out; }
-function clsKey(t){ return [].slice.call(t.classList).filter(function(c){ return !/^nbpv-/.test(c); }).sort().join(' '); }
+function clsKey(t){ return [].slice.call(t.classList).filter(function(c){ return !/^nbpv-|^nb-el56$|^nb-rowh$/.test(c); }).sort().join(' '); } /* 1.99.103: علامات داخلية لا تجعل جدول بطاقة مختلفاً عن جداول بقية البطاقات */
 function sameTables(table){ /* كل جداول الصفحات الأخرى بنفس عدد الأعمدة (الجدول نفسه مقسماً على أوراق) */
   var d=table.ownerDocument, n=grid(table).n, k=clsKey(table);
   return [].filter.call(d.querySelectorAll('table'),function(t){ return !(t.parentElement&&t.parentElement.closest('table'))&&clsKey(t)===k&&grid(t).n===n; });
@@ -27709,7 +27709,39 @@ function repaginate(){ /* أوراق السجلات: الصفوف تُعاد ت�
   try{ if(PV.look) applyLook(); }catch(e){}
   return true;
 }
+/* 1.99.103: بطاقات النتائج: زيادة ارتفاع الصفوف لا تجعل الجدول يتجاوز مساحته داخل البطاقة
+   (لا يدخل تحت التذييل والتواقيع ولا يدفع محتوى البطاقة خارجها). المقارنة مع شكل البطاقة بالارتفاع الأصلي،
+   فأي زخرفة مقصودة في القالب لا تُحسب خطأ. */
+function cardsExcess(d){
+  var win=d.defaultView, worst=0;
+  function own(e){ for(var n=e.firstChild;n;n=n.nextSibling){ if(n.nodeType===3&&/\S/.test(n.nodeValue)) return true; } return false; }
+  [].forEach.call(d.querySelectorAll('.card'),function(c){
+    var cr=c.getBoundingClientRect(); if(!cr.height||!cr.width) return;
+    var ts=[].filter.call(c.querySelectorAll('table'),function(t){ return !(t.parentElement&&t.parentElement.closest('table')); }); if(!ts.length) return;
+    var rs=ts.map(function(t){ return t.getBoundingClientRect(); });
+    rs.forEach(function(r){ worst=Math.max(worst,r.bottom-cr.bottom,cr.top-r.top); });
+    [].forEach.call(c.querySelectorAll('*'),function(e){
+      if(e.closest('table')||ts.some(function(t){ return e.contains(t); })) return;
+      var q=e.classList&&(e.classList.contains('qr')||e.classList.contains('qr-box'));
+      if(!q&&!own(e)) return;
+      var cs=win.getComputedStyle(e); if(cs.display==='none'||cs.visibility==='hidden'||+cs.opacity<0.5) return;
+      var b=e.getBoundingClientRect(); if(b.width<2||b.height<2) return;
+      if(cs.position!=='absolute'&&cs.position!=='fixed') worst=Math.max(worst,b.bottom-cr.bottom,cr.top-b.top);
+      rs.forEach(function(r){ if(b.left<r.right-1&&b.right>r.left+1) worst=Math.max(worst,Math.min(b.bottom,r.bottom)-Math.max(b.top,r.top)); });
+    });
+  });
+  return worst;
+}
+function cardsOverflow(d){
+  if(!d.querySelector('.card table')) return false;
+  var st=d.getElementById('nbpvRows'), base=0;
+  if(st&&st.textContent){ st.disabled=true; try{ base=cardsExcess(d); }finally{ st.disabled=false; } }
+  else base=cardsExcess(d);
+  return cardsExcess(d)>Math.max(1.5,base+1.5);
+}
+window.nbCardsOverflow=cardsOverflow;
 function pagesOverflow(d){
+  if(cardsOverflow(d)) return true;
   return [].some.call(d.querySelectorAll('.nbpv-page'),function(p){
     var b=p.getBoundingClientRect().bottom;
     return [].some.call(p.querySelectorAll('table'),function(t){ return t.getBoundingClientRect().bottom>b+1; })||(p.scrollHeight>p.clientHeight+2&&p.ownerDocument.defaultView.getComputedStyle(p).overflow!=='visible');
@@ -48860,6 +48892,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.103','1 كانون الأول 2026',[
+  ['🖼️','بطاقات النتائج كاملة في المعاينة','زيادة «ارتفاع الصف» أو «ملء» في المعاينة لا تجعل الجدول يتجاوز مساحته داخل البطاقة، فلا تُبتر البطاقة في المعاينة ولا الطباعة ولا PDF. ويتغير ارتفاع الصفوف في كل البطاقات معاً.','إصدار النتائج ← طباعة وتصدير ← المعاينة']
+ ]],
  ['1.99.102','1 كانون الأول 2026',[
   ['🖨️','إصلاح الطباعة وPDF','إصلاح خروج ورقة بيضاء عند الطباعة في بعض الأقسام، وتراكب الكلمات في ملفات PDF، مع بطاقة «جاري التجهيز» أثناء الطباعة والتصدير.','—']
  ]],
