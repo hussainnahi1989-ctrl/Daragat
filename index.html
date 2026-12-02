@@ -18835,7 +18835,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.110";
+  const APP_VERSION = "1.99.112";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -21790,11 +21790,18 @@ var CL = (function(){
   }
   /* اتصال واحد هادئ ما دام البرنامج مفتوحاً والميزة مفعّلة (لا يستهلك شيئاً يُذكر وهو ينتظر) */
   function tick(){
-    clearTimeout(tickT); tickT = setTimeout(tick, 30000);
+    clearTimeout(tickT); tickT = setTimeout(tick, 15000);
     if(now() - featAt > 60000) refreshFeature();
     if(!hostOn()){ stop(); return; }
     if(navigator.onLine === false) return;
     serve();
+    publishVersions();
+  }
+  var VPUB = {};
+  function publishVersions(){
+    if(!serving || !db) return;
+    var m = {}; try{ m = H.cloudVersions(6) || {}; }catch(e){ return; }
+    Object.keys(m).forEach(function(tid){ if(m[tid] && VPUB[tid] !== m[tid]){ VPUB[tid] = m[tid]; try{ db.ref(P(S.code) + '/v/' + tid).set(m[tid]); }catch(e){} } });
   }
   /* حالة الميزة من حساب الزبون (يفعّلها المدير من لوحة الإدارة) — تُقرأ من فحص الحساب المعتاد عند الفتح وكل ساعة، بلا قراءة إضافية */
   function refreshFeature(cb){
@@ -21822,6 +21829,8 @@ var CL = (function(){
     /* طلب واحد ورد واحد (المزامنة المقتصدة) */
     ask: function(code, obj, ms){ code = normCl(code); if(code.length !== 8) return Promise.reject(cerr('cloud-code')); if(!hold()) return Promise.reject(cerr('unreach', 'no-firebase')); var rel = function(v){ release(); return v; }; return call(code, obj, '', ms || 25000).then(rel, function(e){ release(); throw e; }); },
     hostCode: function(){ return hostOn() ? S.code : null; },
+    /* طلب صغير جداً: بصمة قوائم المعلم على جهاز المدرسة */
+    peek: function(code, tid){ code = normCl(code); if(code.length !== 8 || !tid) return Promise.resolve(null); var f = window.__nbFetch || window.fetch; return Promise.resolve(f(dbUrl() + '/' + P(code) + '/v/' + encodeURIComponent(tid) + '.json', {cache: 'no-store'})).then(function(r){ return r && r.ok ? r.json() : null; }).catch(function(){ return null; }); },
     info: function(){ return {on: !!S.on, code: S.code || '', mode: S.mode || 'poll', serving: serving, lastServe: lastServe, users: users}; },
     refresh: refreshFeature, tick: tick
   };
@@ -22145,6 +22154,17 @@ var H = (function(){
     try{ CH.onDisconnect(tid, pid); }catch(e){}
     return cloudCap(out);
   }
+  /* 1.99.111: «بصمة» قوائم كل معلم مربوط أونلاين — يقرؤها تطبيقه بطلب صغير فيزامن فور تغيّرها (مهام جديدة، طلاب، أقفال) */
+  var CVI = 0;
+  function cloudVersions(max){
+    var U = window.__UST; if(!U || G.isGuest()) return {};
+    var seen = {}, list = [];
+    Object.keys(cfg.trusted || {}).forEach(function(k){ var x = cfg.trusted[k]; if(x && x.role === 'teacher' && x.via === 'cloud' && x.teacherId && !seen[x.teacherId] && now() - (x.last || 0) < 45 * 864e5){ seen[x.teacherId] = 1; list.push(x.teacherId); } });
+    var out = {}, n = Math.min(list.length, max || 6);
+    for(var i = 0; i < n; i++){ var tid = list[(CVI + i) % list.length]; try{ if(U.get(tid)){ out[tid] = Core.hashOf(pkgCore(U.buildPackage(tid))); } }catch(e){} }
+    CVI = list.length ? (CVI + n) % list.length : 0;
+    return out;
+  }
   async function cloudTeacher(o){
     var U = window.__UST; if(!U || G.isGuest()) return {ok: 0, err: 'unknown'};
     var id = String(o.id || '').slice(0, 60), name = String(o.name || 'تطبيق الأستاذ').slice(0, 60), tr = id ? cfg.trusted[id] : null, tid = null;
@@ -22180,7 +22200,7 @@ var H = (function(){
   function teacherPeers(tid){ return list(function(p){ return p.state === 'teacher' && p.teacherId === tid && p.link; }).sort(function(a, b){ return (b.chatLive ? 1 : 0) - (a.chatLive ? 1 : 0); }); }
   function teacherSend(tid, msg){ var ps = teacherPeers(tid); if(!ps.length) return false; try{ ps[0].link.send(msg); return true; }catch(e){ return false; } }
   function teacherOnline(tid){ return teacherPeers(tid).some(function(p){ return p.chatLive; }); }
-  return {cloudTeacher: cloudTeacher, relayAdopt: function(pc, dc, preOk, preTeacher){ var pr = adopt(pc, dc, 'lan'); if(preOk) pr.preOk = true; if(preTeacher) pr.preTeacher = preTeacher; return pr; }, teacherSend: teacherSend, teacherOnline: teacherOnline, enable: enable, disable: disable, renewCode: renewCode, approve: approve, reject: reject, kick: kick, kickAll: kickAll, block: block, unblock: unblock, forget: forget, forgetAll: forgetAll, setPerm: setPerm, manualOffer: manualOffer, lanAnswer: lanAnswer, passCheck: passCheck, setLan: setLan, setLanPass: setLanPass, setLanName: setLanName, lanName: lanName, view: view, onLocalRemove: onLocalRemove, cfg: cfg, isOn: function(){ return !!cfg.on; }, peers: function(){ return peers; }};
+  return {cloudTeacher: cloudTeacher, cloudVersions: cloudVersions, relayAdopt: function(pc, dc, preOk, preTeacher){ var pr = adopt(pc, dc, 'lan'); if(preOk) pr.preOk = true; if(preTeacher) pr.preTeacher = preTeacher; return pr; }, teacherSend: teacherSend, teacherOnline: teacherOnline, enable: enable, disable: disable, renewCode: renewCode, approve: approve, reject: reject, kick: kick, kickAll: kickAll, block: block, unblock: unblock, forget: forget, forgetAll: forgetAll, setPerm: setPerm, manualOffer: manualOffer, lanAnswer: lanAnswer, passCheck: passCheck, setLan: setLan, setLanPass: setLanPass, setLanName: setLanName, lanName: lanName, view: view, onLocalRemove: onLocalRemove, cfg: cfg, isOn: function(){ return !!cfg.on; }, peers: function(){ return peers; }};
 })();
 
 /* ================================================================= GUEST (الجهاز الملحق) */
@@ -30241,7 +30261,7 @@ window.renderHomeView=function(){
       cloud: sc.cloud || null, cloudFirst: !!sc.cloud && (sc.lastVia === 'cloud' || !natOk), pkgH: sc.pkgH || null, pkgRaw: sc.pkgRaw || null,
       push: function(){ pushTs = now(); var it = buildItems(sc, false); return it; }})
     .then(function(out){
-      if(out.welcome){ sc.token = out.welcome.token || sc.token; if(out.welcome.fileKey) sc.fileKey = out.welcome.fileKey; if('cloud' in out.welcome){ if(sc.cloud && !out.welcome.cloud) delete sc.pkgH; sc.cloud = out.welcome.cloud || null; } }
+      if(out.welcome){ sc.token = out.welcome.token || sc.token; if(out.welcome.fileKey) sc.fileKey = out.welcome.fileKey; if(out.welcome.teacher && out.welcome.teacher.id) sc.tid = out.welcome.teacher.id; if('cloud' in out.welcome){ if(sc.cloud && !out.welcome.cloud) delete sc.pkgH; sc.cloud = out.welcome.cloud || null; } }
       sc.lastVia = out.via || 'lan';
       if(out.via === 'cloud'){ if(out.raw){ sc.pkgRaw = out.raw; sc.pkgH = out.pkgH; } else if(!out.pkg && out.pkgH && sc.pkgRaw) sc.pkgH = out.pkgH; }
       else { delete sc.pkgRaw; delete sc.pkgH; }
@@ -31144,7 +31164,7 @@ window.renderHomeView=function(){
       window.__DLS.T.session({hostId: '', hint: '', pass: c, cloud: cc, cloudFirst: true, name: D.me.name || 'تطبيق الأستاذ', push: null}).then(function(out){
         if(!out || !out.pkg || !out.welcome){ throw new Error('لم تصل القوائم. حاول مجدداً.'); }
         var sc = D.schools[out.pkg.hostId] || (D.schools[out.pkg.hostId] = {hostId: out.pkg.hostId, assignments: []});
-        sc.token = out.welcome.token; sc.fileKey = out.welcome.fileKey || sc.fileKey; sc.cloud = out.welcome.cloud || cc; sc.lastVia = 'cloud'; if(out.raw){ sc.pkgRaw = out.raw; sc.pkgH = out.pkgH; }
+        sc.token = out.welcome.token; sc.fileKey = out.welcome.fileKey || sc.fileKey; sc.cloud = out.welcome.cloud || cc; if(out.welcome.teacher && out.welcome.teacher.id) sc.tid = out.welcome.teacher.id; sc.lastVia = 'cloud'; if(out.raw){ sc.pkgRaw = out.raw; sc.pkgH = out.pkgH; }
         if(out.lan && out.lan.ip){ sc.hint = out.lan.ip + ':' + out.lan.port; sc.hints = (out.lan.ips || []).map(function(x){ return x + ':' + out.lan.port; }); }
         mergePkg(sc, out.pkg); sc.lastSync = now(); sc.lastOk = true; LIVE[sc.hostId] = now(); save();
         say('✅ تم الربط أونلاين بـ «' + esc(sc.name) + '». وصلتك ' + ar(sc.assignments.length) + ' مهمة.', 'o');
@@ -31365,9 +31385,14 @@ window.renderHomeView=function(){
       if(!ready()) return;
       var T = window.__DLS.T; if(T.busy && T.busy()) return;
       schools().forEach(function(sc){ if(!sc.token || syncing[sc.hostId]) return; if(!natR() && !sc.cloud) return;
-        /* عبر الإنترنت: فوراً عند وجود تعديلات، وعند فتح التطبيق، وإلا كل 15 دقيقة (توفيراً للاستهلاك) */
-        var gap = (sc.cloud && sc.lastVia === 'cloud') ? 900000 : 55000;
-        if(force || dirtyCount(sc) || !LIVE[sc.hostId] || now() - LIVE[sc.hostId] > gap) sync(sc, 'beat'); });
+        /* عبر الإنترنت: فوراً عند وجود تعديلات، وعند فتح التطبيق، وعند تغيّر قوائمه في المدرسة */
+        /* 1.99.112: عبر الإنترنت لا مزامنة احتياطية دورية — فقط عند فتح التطبيق، وعند تعديل المعلم، وعند تغيّر «الرقم» في المدرسة */
+        var gap = (sc.cloud && sc.lastVia === 'cloud') ? Infinity : 55000;
+        if(force || dirtyCount(sc) || !LIVE[sc.hostId] || now() - LIVE[sc.hostId] > gap){ sync(sc, 'beat'); return; }
+        /* 1.99.111: عبر الإنترنت — فحص صغير كل دقيقة والتطبيق ظاهر: إن تغيّرت قوائمه في المدرسة (مهمة جديدة…) يزامن فوراً */
+        if(sc.cloud && sc.lastVia === 'cloud' && sc.tid && sc.pkgH && document.visibilityState !== 'hidden' && window.__nbCloud){
+          window.__nbCloud.peek(sc.cloud, sc.tid).then(function(v){ if(v && typeof v === 'string' && v !== sc.pkgH && !syncing[sc.hostId]) sync(sc, 'beat'); });
+        } });
     };
     window.__ustBeat = beat; window.__ustStatus = function(){ return statusOf(curSc()); };
     /* 1.99.108: رسالة نصية من المعلم وهو خارج المدرسة: تُرسل بمزامنة فورية عبر الإنترنت */
@@ -49203,7 +49228,7 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
- ['1.99.110','2 كانون الأول 2026',[
+ ['1.99.112','2 كانون الأول 2026',[
   ['🌐','ميزة جديدة: الربط أونلاين لتطبيق الأستاذ','المعلم يزامن درجاته وغيابه ومستوياته ومهامه مع جهاز المدرسة من أي مكان عبر الإنترنت، لا من الواي فاي فقط. تُرسل التغييرات فقط فيبقى استهلاك الإنترنت قليلاً جداً. المراسلة والاتصال يبقيان عبر واي فاي المدرسة. ميزة إضافية باشتراك منفصل — تواصل مع الإدارة لتفعيلها. الربط بالواي فاي يبقى كما هو للجميع.']
  ]],
  ['1.99.106','1 كانون الأول 2026',[
@@ -55336,7 +55361,7 @@ function banner(){
     '<p class="nbdev-note" style="margin:4px 0 0">المعلم يزامن درجاته وغيابه ومهامه من أي مكان عبر الإنترنت، والربط بالواي فاي يبقى كما هو.</p></div>' +
     '<div style="text-align:center"><div class="nbdev-meta">رمز المدرسة أونلاين</div><div dir="ltr" style="font:900 24px monospace;letter-spacing:3px;color:#00695c">' + esc(C.fmt(i.code)) + '</div>' +
     '<button type="button" class="nbdev-btn gray sm" data-nbcl-copy="' + esc(C.fmt(i.code)) + '">📋 نسخ</button></div></div>' +
-    '<ol class="nbdev-steps" style="margin-top:8px"><li>على هاتف المعلم: «ربط بالمدرسة» ← «🌐 الربط أونلاين» ← رمز المدرسة أعلاه + <b>رمز المعلم</b>.</li><li>المعلم المربوط سابقاً بالواي فاي يتحول تلقائياً للإنترنت عند ابتعاده عن المدرسة.</li><li>تعديلات المعلم تصل فوراً ما دام البرنامج مفتوحاً على هذا الجهاز ومتصلاً بالإنترنت، وتصله تحديثات المدرسة عند فتحه التطبيق وكل 15 دقيقة. تُرسل التغييرات فقط.</li><li>المراسلة والاتصال مع المعلم عبر واي فاي المدرسة فقط.</li></ol>' +
+    '<ol class="nbdev-steps" style="margin-top:8px"><li>على هاتف المعلم: «ربط بالمدرسة» ← «🌐 الربط أونلاين» ← رمز المدرسة أعلاه + <b>رمز المعلم</b>.</li><li>المعلم المربوط سابقاً بالواي فاي يتحول تلقائياً للإنترنت عند ابتعاده عن المدرسة.</li><li>تعديلات المعلم تصل فوراً ما دام البرنامج مفتوحاً على هذا الجهاز ومتصلاً بالإنترنت، وتصله تحديثات المدرسة خلال دقيقة تقريباً والتطبيق مفتوح. تُرسل التغييرات فقط.</li><li>المراسلة والاتصال مع المعلم عبر واي فاي المدرسة فقط.</li></ol>' +
     '<div class="nbdev-meta">آخر مزامنة عبر الإنترنت: ' + ago(i.lastServe) + (i.serving ? ' · 🟢 متصل الآن' : '') + '</div></div>';
 }
 function wrap(){
