@@ -701,9 +701,18 @@ function del(email){
   }).then(()=>setTimeout(()=>ref.remove().catch(()=>{}),700)).catch(e=>alert("خطأ: "+e.message));
 }
 /* 1.99.107: ميزة «الربط أونلاين» لتطبيق الأستاذ — تُباع منفصلة، غير مفعّلة افتراضياً */
+/* 1.99.113: اشتراك سنوي — التفعيل يضع تاريخ انتهاء بعد سنة، والتجديد يضيف سنة */
+function osDate(t){const d=new Date(t);return d.getFullYear()+"/"+(d.getMonth()+1)+"/"+d.getDate();}
 function setOnlineSync(email,on){
-  if(!confirm(on?"🌐 تفعيل «الربط أونلاين» لهذا الزبون؟\nيستطيع معلموه مزامنة تطبيق الأستاذ من أي مكان عبر الإنترنت.\nيصله التفعيل عند فتح البرنامج أو خلال ساعة.":"إيقاف «الربط أونلاين» لهذا الزبون؟\nيبقى الربط بالواي فاي كما هو."))return;
-  db.ref("activation/accounts/"+emailKey(email)).update({onlineSync:!!on,onlineSyncAt:firebase.database.ServerValue.TIMESTAMP}).catch(e=>alert("خطأ: "+e.message));
+  const until=Date.now()+365*864e5;
+  if(!confirm(on?"🌐 تفعيل «الربط أونلاين» لهذا الزبون لمدة سنة (حتى "+osDate(until)+")؟\nيستطيع معلموه مزامنة تطبيق الأستاذ من أي مكان عبر الإنترنت.\nيصله التفعيل عند فتح البرنامج أو خلال ساعة.":"إيقاف «الربط أونلاين» لهذا الزبون الآن؟\nيبقى الربط بالواي فاي كما هو."))return;
+  const u=on?{onlineSync:true,onlineSyncUntil:until,onlineSyncAt:firebase.database.ServerValue.TIMESTAMP}:{onlineSync:false,onlineSyncAt:firebase.database.ServerValue.TIMESTAMP};
+  db.ref("activation/accounts/"+emailKey(email)).update(u).catch(e=>alert("خطأ: "+e.message));
+}
+function renewOnlineSync(email,cur){
+  const base=Math.max(Date.now(),+cur||0), until=base+365*864e5;
+  if(!confirm("🔁 تجديد «الربط أونلاين» لهذا الزبون سنة إضافية؟\nينتهي الاشتراك الجديد في "+osDate(until)+"."))return;
+  db.ref("activation/accounts/"+emailKey(email)).update({onlineSync:true,onlineSyncUntil:until,onlineSyncAt:firebase.database.ServerValue.TIMESTAMP}).catch(e=>alert("خطأ: "+e.message));
 }
 function setOnlineMode(email,mode){
   if(!confirm(mode==="live"?"⚡ تحويل الربط أونلاين لهذا الزبون إلى «فوري»؟\n(جهاز المدرسة يبقى متصلاً دائماً — يستهلك اتصالاً متزامناً من حد Firebase)":"تحويله إلى «دوري» (كل دقيقة تقريباً)؟"))return;
@@ -1024,8 +1033,10 @@ function renderTable(list,title){
         ?`<button class="btn violet small" onclick="resetPassword(${jsEm})">🔑 إرسال الرمز</button><button class="btn ghost small" onclick="clearReset(${jsEm})" title="إلغاء الطلب">✕</button>`
         :`<button class="btn violet small" onclick="resetPassword(${jsEm})" title="استعادة كلمة السر">🔑</button>`}
       ${r.onlineSync===true
-        ?`<button class="btn success small" onclick="setOnlineSync(${jsEm},false)" title="الربط أونلاين لتطبيق الأستاذ مفعّل — اضغط للإيقاف">🌐 أونلاين ✓</button>`
-        :`<button class="btn ghost small" onclick="setOnlineSync(${jsEm},true)" title="تفعيل الربط أونلاين لتطبيق الأستاذ (ميزة مدفوعة)">🌐 أونلاين</button>`}
+        ?((+r.onlineSyncUntil&&+r.onlineSyncUntil<=Date.now())
+          ?`<button class="btn warn small" onclick="renewOnlineSync(${jsEm},0)" title="انتهى اشتراك الربط أونلاين — اضغط للتجديد سنة">🌐 أونلاين منتهي — جدّد</button>`
+          :`<button class="btn success small" onclick="setOnlineSync(${jsEm},false)" title="الربط أونلاين مفعّل — اضغط للإيقاف">🌐 أونلاين ✓${+r.onlineSyncUntil?" حتى "+osDate(+r.onlineSyncUntil):""}</button><button class="btn ghost small" onclick="renewOnlineSync(${jsEm},${+r.onlineSyncUntil||0})" title="تجديد سنة إضافية">🔁 +سنة</button>`)
+        :`<button class="btn ghost small" onclick="setOnlineSync(${jsEm},true)" title="تفعيل الربط أونلاين لتطبيق الأستاذ — اشتراك سنوي">🌐 أونلاين</button>`}
       ${!isStopped?`<button class="btn warn small" onclick="stopAccount(${jsEm})">⏹ إيقاف</button>`:""}
       <button class="btn danger small" onclick="del(${jsEm})">🗑 حذف</button>
     </div>`;
