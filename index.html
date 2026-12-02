@@ -18835,7 +18835,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.108";
+  const APP_VERSION = "1.99.110";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -22131,6 +22131,9 @@ var H = (function(){
   /* 1.99.108: مزامنة تطبيق الأستاذ عبر الإنترنت بطلب واحد ورد واحد — نفس قواعد الثقة والقبول في الربط بالواي فاي */
   var CPK = {};   /* آخر قوائم أُرسلت لكل جهاز معلم (في الذاكرة) لإرسال التغييرات فقط */
   function pkgCore(p){ var c = {}; Object.keys(p || {}).forEach(function(k){ if(k !== 'at') c[k] = p[k]; }); return c; }
+  /* 1.99.109: المرفقات عبر الإنترنت — الصغيرة (صور مضغوطة وبصمات صوتية وملفات حتى ~1 م.ب) تمر، والكبيرة تنتظر واي فاي المدرسة
+     (تبقى «مُرسلة» وتُعاد تلقائياً عند الاتصال المحلي)، ولا يتجاوز الرد الواحد 4 م.ب — حد Firebase للقيمة الواحدة 10 م.ب */
+  function cloudCap(list){ var used = 0, out = []; (list || []).forEach(function(x){ var n = (x && typeof x.d === 'string') ? x.d.length : 0; if(n){ if(n > 1500000 || used + n > 4000000) return; used += n; } out.push(x); }); return out; }
   async function cloudChat(tid, msgs){
     var out = [], CH = window.__nbChatH; if(!CH) return out;
     var pid = 'cl' + rid(6), send = function(x){ out.push(clone(x)); };
@@ -22140,7 +22143,7 @@ var H = (function(){
     }catch(e){}
     await sleep(350);   /* الإرسال داخل المراسلة متسلسل (وعود) — ننتظر اكتماله */
     try{ CH.onDisconnect(tid, pid); }catch(e){}
-    return out;
+    return cloudCap(out);
   }
   async function cloudTeacher(o){
     var U = window.__UST; if(!U || G.isGuest()) return {ok: 0, err: 'unknown'};
@@ -22150,7 +22153,7 @@ var H = (function(){
     else if(tr && tr.role === 'teacher' && o.token && tr.token === o.token) tid = tr.teacherId;
     var t = (tid && U.get(tid)) || null;
     if(!t) return {ok: 0, err: tid ? 'teacher-removed' : 'unknown'};
-    if(o.op === 'tmsg') return {ok: 1, msgs: await cloudChat(tid, o.msgs)};
+    if(o.op === 'tmsg') return {ok: 1, msgs: []};   /* 1.99.110: المراسلة لا تمر عبر الإنترنت إطلاقاً — واي فاي المدرسة فقط */
     var keep = tr && tr.role === 'teacher' && tr.teacherId === tid && tr.token;
     cfg.trusted[id] = {name: name, token: keep || rid(24), perm: 'rw', role: 'teacher', teacherId: tid, added: (tr && tr.added) || now(), last: now(), via: 'cloud'}; save();
     try{ U.touch(tid, name); }catch(e){}
@@ -22168,7 +22171,7 @@ var H = (function(){
     else if(o.h && prev && prev.h === o.h){ var ops = Core.diff(prev.c, c0); if(JSON.stringify(ops).length < JSON.stringify(c0).length * 0.7){ res.delta = ops; res.base = o.h; } else res.pkg = pkg; }
     else res.pkg = pkg;
     CPK[id] = {h: h, c: c0};
-    res.msgs = await cloudChat(tid, o.msgs);
+    res.msgs = [];   /* 1.99.110: المراسلة عبر واي فاي المدرسة فقط */
     t.lastCloud = now();
     emit();
     return res;
@@ -22459,7 +22462,8 @@ var T = (function(){
   var busy = false;
   /* 1.99.108: المزامنة عبر الإنترنت بطلب واحد ورد واحد — التعديلات فقط ذهاباً، والتغييرات فقط إياباً */
   function pkgCore(p){ var c = {}; Object.keys(p || {}).forEach(function(k){ if(k !== 'at') c[k] = p[k]; }); return c; }
-  async function chatRun(hostId, msgs){ var out = [], CT = window.__nbChatT; if(!CT || !hostId || !(msgs && msgs.length)) return out; msgs.forEach(function(m){ try{ if(m && typeof m.t === 'string' && /^chat:/.test(m.t)) CT.onMsg(hostId, m, function(x){ out.push(clone(x)); }); }catch(e){} }); await sleep(350); return out; }
+  function cloudCapT(list){ var used = 0, out = []; (list || []).forEach(function(x){ var n = (x && typeof x.d === 'string') ? x.d.length : 0; if(n){ if(n > 1500000 || used + n > 4000000) return; used += n; } out.push(x); }); return out; }
+  async function chatRun(hostId, msgs){ var out = [], CT = window.__nbChatT; if(!CT || !hostId || !(msgs && msgs.length)) return out; msgs.forEach(function(m){ try{ if(m && typeof m.t === 'string' && /^chat:/.test(m.t)) CT.onMsg(hostId, m, function(x){ out.push(clone(x)); }); }catch(e){} }); await sleep(350); return cloudCapT(out); }
   async function oneShot(o){
     var items = null; try{ items = o.push ? o.push(null) : null; }catch(e){ items = null; }
     var hasItems = !!(items && items.length), pushId = hasItems ? rid(8) : null;
@@ -31368,7 +31372,7 @@ window.renderHomeView=function(){
     window.__ustBeat = beat; window.__ustStatus = function(){ return statusOf(curSc()); };
     /* 1.99.108: رسالة نصية من المعلم وهو خارج المدرسة: تُرسل بمزامنة فورية عبر الإنترنت */
     var ckT = {};
-    window.__ustCloudKick = function(hostId){ var sc = D.schools && D.schools[hostId]; if(!sc || !sc.cloud || !sc.token || syncing[hostId]) return false; if(sc.lastVia !== 'cloud' && natR()) return false; if(now() - (ckT[hostId] || 0) < 15000) return false; ckT[hostId] = now(); sync(sc, 'beat'); return true; };
+    window.__ustCloudKick = function(hostId){ return false; /* 1.99.110: المراسلة لا تمر عبر الإنترنت */ var sc = D.schools && D.schools[hostId]; if(!sc || !sc.cloud || !sc.token || syncing[hostId]) return false; if(sc.lastVia !== 'cloud' && natR()) return false; if(now() - (ckT[hostId] || 0) < 15000) return false; ckT[hostId] = now(); sync(sc, 'beat'); return true; };
     var tries = 0, boot = function(){ if(ready()){ beat(true); return; } if(++tries < 60) setTimeout(boot, 1000); updateStatus(); };
     setTimeout(boot, 1200);
     document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible'){ beat(true); updateStatus(); } });
@@ -49199,8 +49203,8 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
- ['1.99.108','1 كانون الأول 2026',[
-  ['🌐','ميزة جديدة: الربط أونلاين لتطبيق الأستاذ','المعلم يزامن درجاته وغيابه ومستوياته ومهامه ورسائله مع جهاز المدرسة من أي مكان عبر الإنترنت، لا من الواي فاي فقط. تُرسل التغييرات فقط فيبقى استهلاك الإنترنت قليلاً جداً. ميزة إضافية باشتراك منفصل — تواصل مع الإدارة لتفعيلها. الربط بالواي فاي يبقى كما هو للجميع.']
+ ['1.99.110','2 كانون الأول 2026',[
+  ['🌐','ميزة جديدة: الربط أونلاين لتطبيق الأستاذ','المعلم يزامن درجاته وغيابه ومستوياته ومهامه مع جهاز المدرسة من أي مكان عبر الإنترنت، لا من الواي فاي فقط. تُرسل التغييرات فقط فيبقى استهلاك الإنترنت قليلاً جداً. المراسلة والاتصال يبقيان عبر واي فاي المدرسة. ميزة إضافية باشتراك منفصل — تواصل مع الإدارة لتفعيلها. الربط بالواي فاي يبقى كما هو للجميع.']
  ]],
  ['1.99.106','1 كانون الأول 2026',[
   ['📄','PDF بطاقات النتائج على الأندرويد مطابق للمعاينة','على الأندرويد صار ملف PDF لبطاقات النتائج يُصوَّر ورقةً ورقة كما يعرضها الجهاز نفسه في المعاينة، فلا ينزاح الجدول ولا يغطي الباركود والتواقيع ولا تتراكب الكلمات مهما كان نوع المتصفح أو خطوط الجهاز. الباركود يبقى حاداً وقابلاً للقراءة.']
@@ -55332,7 +55336,7 @@ function banner(){
     '<p class="nbdev-note" style="margin:4px 0 0">المعلم يزامن درجاته وغيابه ومهامه من أي مكان عبر الإنترنت، والربط بالواي فاي يبقى كما هو.</p></div>' +
     '<div style="text-align:center"><div class="nbdev-meta">رمز المدرسة أونلاين</div><div dir="ltr" style="font:900 24px monospace;letter-spacing:3px;color:#00695c">' + esc(C.fmt(i.code)) + '</div>' +
     '<button type="button" class="nbdev-btn gray sm" data-nbcl-copy="' + esc(C.fmt(i.code)) + '">📋 نسخ</button></div></div>' +
-    '<ol class="nbdev-steps" style="margin-top:8px"><li>على هاتف المعلم: «ربط بالمدرسة» ← «🌐 الربط أونلاين» ← رمز المدرسة أعلاه + <b>رمز المعلم</b>.</li><li>المعلم المربوط سابقاً بالواي فاي يتحول تلقائياً للإنترنت عند ابتعاده عن المدرسة.</li><li>تعديلات المعلم ورسائله تصل فوراً ما دام البرنامج مفتوحاً على هذا الجهاز ومتصلاً بالإنترنت، وتصله تحديثات المدرسة عند فتحه التطبيق وكل 15 دقيقة. تُرسل التغييرات فقط.</li></ol>' +
+    '<ol class="nbdev-steps" style="margin-top:8px"><li>على هاتف المعلم: «ربط بالمدرسة» ← «🌐 الربط أونلاين» ← رمز المدرسة أعلاه + <b>رمز المعلم</b>.</li><li>المعلم المربوط سابقاً بالواي فاي يتحول تلقائياً للإنترنت عند ابتعاده عن المدرسة.</li><li>تعديلات المعلم تصل فوراً ما دام البرنامج مفتوحاً على هذا الجهاز ومتصلاً بالإنترنت، وتصله تحديثات المدرسة عند فتحه التطبيق وكل 15 دقيقة. تُرسل التغييرات فقط.</li><li>المراسلة والاتصال مع المعلم عبر واي فاي المدرسة فقط.</li></ol>' +
     '<div class="nbdev-meta">آخر مزامنة عبر الإنترنت: ' + ago(i.lastServe) + (i.serving ? ' · 🟢 متصل الآن' : '') + '</div></div>';
 }
 function wrap(){
