@@ -16193,7 +16193,7 @@ function teacherSetScore(asgId,stId,key,el){
   const rec=gbRecord(asg.grade,asg.sectionId,asg.subject,true);
   const row=rec.rows[stId]||(rec.rows[stId]={});
   const v=typeof validScore==='function'?validScore(el.textContent):String(el.textContent||'').trim();
-  row[key]=v;
+  row[key]=v; if(key==='result') row.finalExam=v; /* 1.99.127 */
   if(typeof usesSixthGradeLayout==='function'&&usesSixthGradeLayout(asg.grade)&&typeof gbPrepareMonthlyRow==='function')gbPrepareMonthlyRow(row);
   if(typeof usesSixthGradeLayout==='function'&&usesSixthGradeLayout(asg.grade)&&typeof gbCompute56==='function')gbCompute56(row,rec);
   rec.updatedAt=Date.now();
@@ -18891,7 +18891,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.126";
+  const APP_VERSION = "1.99.127";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -25648,7 +25648,7 @@ window.nbEl56Update=function(inp){
   var raw=String(inp.value||'').trim(); raw=typeof toWesternDigits==='function'?toWesternDigits(raw):raw;
   var v=raw===''?'':vs(raw);
   if(raw!==''&&v===''){ inp.classList.add('gb-fail'); return; }
-  row[inp.dataset.f]=v; row._elem4=true; row._gradebookMonthlyV2=true;
+  row[inp.dataset.f]=v; if(inp.dataset.f==='result') row.finalExam=v; /* 1.99.127: مسح الامتحان النهائي يمسح الدرجة النهائية أيضاً */ row._elem4=true; row._gradebookMonthlyV2=true;
   compute(row,rec);
   ['term1','term2','coursework','finalGrade'].forEach(function(f){ var td=tr.querySelector('[data-calc="'+f+'"]'); if(td) td.textContent=ar(row[f]); });
   var pass=typeof resultPassMark==='function'?resultPassMark(c.grade):50;
@@ -30258,7 +30258,7 @@ window.renderHomeView=function(){
           if(keys.indexOf(k) < 0){ res.rejected++; return; }
           if(window.nbGradeLocked && window.nbGradeLocked(t.id, k)){ res.rejected++; res.locked = (res.locked || 0) + 1; return; }   /* nb-v1.92: مقفل من الإدارة */
           var v = validScore(cells[k]); if(v !== '' && Number(v) > li.max){ res.rejected++; return; }
-          row[k] = v; res.applied++; gbDirty = true; if(F2PER[k]) sentP[F2PER[k]] = 1;
+          row[k] = v; if(k === 'result' && row._elem4) row.finalExam = v; /* 1.99.127 */ res.applied++; gbDirty = true; if(F2PER[k]) sentP[F2PER[k]] = 1;
         });
         if(lay === 'el56'){ row._elem4 = true; row._gradebookMonthlyV2 = true; }
         if(calc && typeof gbCompute56 === 'function') gbCompute56(row, rec);
@@ -30362,7 +30362,7 @@ window.renderHomeView=function(){
         '<div data-rmsg class="nbdev-meta"></div></div>' +
       '<div data-cur></div>' +
       '<div style="border-top:1px solid #eceff1;padding-top:10px"><b>إضافة مهمة</b></div>' +
-      '<div><div class="nbdev-meta">الصف</div><select class="ust-sel" data-g="1"><option value="">اختر الصف</option>' + grades.map(function(g){ return '<option>' + esc(g) + '</option>'; }).join('') + '</select></div>' +
+      '<div><div class="nbdev-meta">الصف</div><select class="ust-sel" data-g="1"><option value="">اختر الصف</option>' + grades.map(function(g){ return '<option value="' + esc(g) + '">' + esc(g) + '</option>'; }).join('') + '</select></div>' +
       '<div data-secs></div><div data-subs></div>' +
       '<label class="ust-ck" style="width:fit-content"><input type="checkbox" data-lv="1" checked> إرسال سجل المستويات أيضاً</label>' +
       '<button type="button" class="nbdev-btn" data-addasg="1">➕ إضافة المهام المحددة</button><div data-msg></div>');
@@ -42959,7 +42959,7 @@ function fixNode(n){
   var tr=v.trim(), out;
   if(C.map[tr]&&soloContext(n,tr)) out=v.replace(tr,C.map[tr]);
   else out=fixText(v);
-  if(out!==v){ C.seen.set(n,out); n.nodeValue=out; } else C.seen.set(n,v);
+  if(out!==v){ try{ var po=n.parentNode; if(po&&po.tagName==='OPTION'&&!po.hasAttribute('value')) po.setAttribute('value',po.value); }catch(e){} /* 1.99.127: الاسم المعروض يتغير والقيمة تبقى الصف الأصلي */ C.seen.set(n,out); n.nodeValue=out; } else C.seen.set(n,v);
 }
 var SKIP={SCRIPT:1,STYLE:1,TEXTAREA:1,NOSCRIPT:1,TEMPLATE:1};
 function editing(node){ var a=document.activeElement, el=node.parentNode; return !!(a&&a.isContentEditable&&el&&a.contains(el)); }
@@ -50215,6 +50215,10 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.127','7 كانون الأول 2026',[
+  ['🧮','مسح درجة الامتحان النهائي','في سجل المعلم (الخامس والسادس) عند مسح درجة الامتحان النهائي تُمسح «الدرجة النهائية» أيضاً ولا تعود بعد إعادة الفتح.','سجل المعلم'],
+  ['📋','مهام تطبيق الأستاذ مع أسماء الصفوف المعدّلة','عند تغيير أسماء الصفوف (مثل «السادس الإعدادي الإسلامي») تظهر الشعب والمواد في نافذة المهام ويمكن تكليف الأستاذ بها.','الأجهزة ← المهام']
+ ]],
  ['1.99.126','7 كانون الأول 2026',[
   ['👨‍👩‍👧','أولياء الأمور على الويندوز','أزرار الصفوف والشعب في الأعلى صارت تظهر كلها (على أكثر من سطر) ويمكن التنقل بينها بالفأرة، وعلى اللمس تُعرض الشعبة المختارة في المنتصف.','أولياء الأمور'],
   ['⟳','إعادة تشغيل تطبيق الأستاذ','زر صغير في الشريط العلوي لتطبيق الأستاذ يعيد تشغيل التطبيق فوراً.','تطبيق الأستاذ']
