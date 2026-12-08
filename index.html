@@ -18891,7 +18891,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.133";
+  const APP_VERSION = "1.99.134";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -25096,7 +25096,7 @@ function pdfCentralA4(doc){ // ملف PDF: نفس التصميم بالضبط ع
 /* السجل الوسطي يُحوَّل إلى A4 فقط عندما تُطبع الصفحة كـ HTML حقيقي (تطبيق الحاسوب). في كل الطرق الأخرى
    (الأندرويد، المتصفح، ملفات PDF) يصنع البرنامج ملف PDF بنفسه، فيبقى التصميم الأصلي كاملاً بورقة واحدة لكل طالب. */
 /* 1.99.132: على الأندرويد يُصوَّر الملف من الورقة نفسها، فيأخذ ضبط العرض نفسه الذي في المعاينة (لا تصغير خط الجداول الخاص بالمولّد السابق) */
-function rasterPdfDoc(doc){ try{ return !!(window.nbRasterPdfOn&&window.nbRasterPdfOn()&&doc&&doc.body&&!doc.querySelector('.card')); }catch(e){ return false; } }
+function rasterPdfDoc(doc){ try{ return !!(window.nbRasterSheetsOn&&window.nbRasterSheetsOn()&&window.nbRasterPdfOn&&window.nbRasterPdfOn()&&doc&&doc.body&&!doc.querySelector('.card')); }catch(e){ return false; } }
 function realHtmlPrint(doc){
   var n=window.DaragatNative;
   if(!n||typeof n.printHtml!=='function') return false;
@@ -50276,6 +50276,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.134','8 كانون الأول 2026',[
+  ['↩️','طباعة السجلات والقوائم على الأندرويد كما في 1.99.121','رجعت طباعة وPDF السجلات والقوائم الامتحانية على الأندرويد إلى طريقة الإصدار 1.99.121 نفسها. بطاقات النتائج وباركودات المعلمين تبقى بالطريقة الجديدة المضبوطة.']
+ ]],
  ['1.99.133','8 كانون الأول 2026',[
   ['🖨️','طباعة وPDF السجلات على أجهزة الأندرويد','إصلاح تصغير الجداول ومحتوى الأوراق (سجل المعلم، سجل درجات الإدارة، القوائم الامتحانية…) عند الطباعة وحفظ PDF على بعض أجهزة الأندرويد، لتخرج مطابقة لأوراق المعاينة بقياسها. وبطاقات الامتحان كاملة بإطارها، والجداول الطويلة تتوزع على الأوراق مع تكرار ترويستها.']
  ]],
@@ -56543,6 +56546,9 @@ function legacyZoom(){
   try{ if(legacyZoom.v!=null) return legacyZoom.v; var d=document, a=d.createElement('div'); a.style.cssText='position:absolute;left:0;top:0;zoom:0.5;visibility:hidden;pointer-events:none';
     var b=d.createElement('div'); b.style.cssText='width:100px;height:10px'; a.appendChild(b); d.body.appendChild(a); var w=b.getBoundingClientRect().width; a.remove(); return (legacyZoom.v=(w>75)); }catch(e){ return false; }
 }
+/* 1.99.134: السجلات والقوائم تعود على الأندرويد لطريقة 1.99.121 (طباعة الجهاز نفسها، وPDF كما كان) — التصوير يبقى لبطاقات النتائج وباركودات المعلمين فقط.
+   (تجريبياً فقط: localStorage nbRasterSheets=1) */
+window.nbRasterSheetsOn=function(){ try{ return localStorage.getItem('nbRasterSheets')==='1'; }catch(e){ return false; } };
 window.nbRasterPdfOn=function(){ try{ if(localStorage.getItem('nbRasterPdf')==='0') return false; if(localStorage.getItem('nbRasterPdf')==='1') return true; }catch(e){} return isAndroid(); };
 var PX=25.4/96;
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -56621,7 +56627,7 @@ function mmVals(t){ var a=String(t||'').trim().split(/\s+/).map(function(v){ var
   if(!a.length) a=[0]; if(a.length===1) a=[a[0],a[0],a[0],a[0]]; else if(a.length===2) a=[a[0],a[1],a[0],a[1]]; else if(a.length===3) a=[a[0],a[1],a[2],a[1]]; return a.slice(0,4); }
 window.nbRasterSheetShotsFor=function(frame){
   var d=null; try{ d=frame&&(frame.contentDocument||(frame.contentWindow&&frame.contentWindow.document)); }catch(e){}
-  if(!window.nbRasterPdfOn()||!d||!d.body||d.body.hasAttribute('data-nb-raw')||d.querySelector('#pages .page .card')) return Promise.resolve(null);
+  if(!window.nbRasterSheetsOn()||!window.nbRasterPdfOn()||!d||!d.body||d.body.hasAttribute('data-nb-raw')||d.querySelector('#pages .page .card')) return Promise.resolve(null);
   var pages=sheetPagesOf(d); if(!pages.length) return Promise.resolve(null);
   var rule=pageRuleOf(d), sz=(/size\s*:\s*([^;]+)/i.exec(rule)||[])[1]||'', L=/landscape/i.test(sz)||(!/portrait/i.test(sz)&&pages[0].offsetWidth>pages[0].offsetHeight);
   var W=L?297:210, H=L?210:297, nums=sz.match(/[\d.]+mm/g);
@@ -56723,7 +56729,7 @@ function atomBreaks(d,hr,z,ih){
 }
 window.nbRasterAnyShotsFor=function(frame){
   var d=null; try{ d=frame&&(frame.contentDocument||(frame.contentWindow&&frame.contentWindow.document)); }catch(e){}
-  if(!window.nbRasterPdfOn()||!d||!d.body||!frame.style) return Promise.resolve(null);
+  if(!window.nbRasterSheetsOn()||!window.nbRasterPdfOn()||!d||!d.body||!frame.style) return Promise.resolve(null);
   if(d.querySelector('#pages .page .card')||sheetPagesOf(d).length) return Promise.resolve(null);   /* لها مسارها الخاص */
   var T0=targetsOf(d); if(!T0.length) return Promise.resolve(null);
   var B=pageBoxOf(d,T0[0]), iw=(B.W-B.ml-B.mr)/PX, ih=(B.H-B.mt-B.mb)/PX; if(iw<100||ih<100) return Promise.resolve(null);
