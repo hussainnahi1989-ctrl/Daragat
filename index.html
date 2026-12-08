@@ -18891,7 +18891,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.134";
+  const APP_VERSION = "1.99.135";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -25095,6 +25095,44 @@ function pdfCentralA4(doc){ // ملف PDF: نفس التصميم بالضبط ع
 }
 /* السجل الوسطي يُحوَّل إلى A4 فقط عندما تُطبع الصفحة كـ HTML حقيقي (تطبيق الحاسوب). في كل الطرق الأخرى
    (الأندرويد، المتصفح، ملفات PDF) يصنع البرنامج ملف PDF بنفسه، فيبقى التصميم الأصلي كاملاً بورقة واحدة لكل طالب. */
+/* 1.99.135: سبب تصغير الجداول في طباعة وPDF الأندرويد: محرك WebView على الأجهزة (قبل كروم 128) يرسم عناصر CSS zoom
+   عند الطباعة وفي الصور أصغر بمقدار كثافة الشاشة (DPR)، بينما تظهر صحيحة على الشاشة. لذلك تُحوَّل كل zoom في ورقة الطباعة
+   إلى تحجيم transform بنفس المقاس الظاهر تماماً (حاوية بالحجم الظاهر والعنصر داخلها مصغّر بالنسبة نفسها) — الشكل لا يتغير. */
+window.nbDezoomOn=function(){ try{ if(localStorage.getItem('nbDezoom')==='0') return false; if(localStorage.getItem('nbDezoom')==='1') return true; }catch(e){} return /Android/i.test(navigator.userAgent||''); };
+window.nbDezoom=function(d){
+  if(!d||!d.body||d.__nbDZ) return 0; if(d.querySelector('#pages .page .card')||d.querySelector('.card table')) return 0;   /* بطاقات النتائج تبقى كما هي (مضبوطة) */
+  var win=d.defaultView, n=0;
+  function zOf(el){ var v=parseFloat(win.getComputedStyle(el).zoom); return (v>0&&isFinite(v))?v:1; }
+  function sc(el){ var p=el.parentElement||d.documentElement, r=p.getBoundingClientRect().width; return (r>0&&p.offsetWidth>0)?p.offsetWidth/r:1; }   /* من بكسلات الشاشة إلى بكسلات الأب */
+  function conv(el,z,vw,vx){
+    var cs=win.getComputedStyle(el), rtl=(cs.direction||'rtl')==='rtl';
+    var w=Math.max(1,vw/z);
+    el.style.setProperty('zoom','1','important');
+    el.style.setProperty('box-sizing','border-box'); el.style.setProperty('width',w+'px','important'); el.style.setProperty('max-width','none','important');
+    var mt=parseFloat(cs.marginTop)||0, mb=parseFloat(cs.marginBottom)||0;
+    var h=el.offsetHeight;
+    var wr=d.createElement('div'); wr.className='nb-dz';
+    var brk=['page-break-before','page-break-after','break-before','break-after','page-break-inside','break-inside'].map(function(k){ var v=cs.getPropertyValue(k); return (v&&v!=='auto'&&v!=='normal')?k+':'+v+';':''; }).join('');
+    wr.setAttribute('style','display:block;position:relative;overflow:visible;padding:0;border:0;width:'+(w*z).toFixed(2)+'px;height:'+(h*z).toFixed(2)+'px;margin:'+(mt*z).toFixed(2)+'px '+(rtl?((vx?vx.r:0).toFixed(2)+'px '):'auto ')+(mb*z).toFixed(2)+'px '+(rtl?'auto':((vx?vx.l:0).toFixed(2)+'px'))+';'+brk);   /* vx: نفس الموضع الأفقي الظاهر */
+    el.parentNode.insertBefore(wr,el); wr.appendChild(el);
+    el.style.setProperty('position','absolute','important'); el.style.setProperty('top','0'); el.style.setProperty(rtl?'right':'left','0'); el.style.setProperty('margin','0','important');
+    el.style.setProperty('transform','scale('+z+')'); el.style.setProperty('transform-origin',rtl?'top right':'top left');
+    n++;
+  }
+  try{
+    var all=[].slice.call(d.body.querySelectorAll('*')).filter(function(el){ return !/^(SCRIPT|STYLE|TD|TH|TR|THEAD|TBODY|TFOOT|COL|COLGROUP|BR|SPAN|B|I|STRONG|SMALL|A)$/.test(el.tagName)&&zOf(el)!==1; });
+    /* من الأعمق إلى الأعلى، مع قياس الحجم الظاهر قبل أي تغيير */
+    function vxOf(el,r,f){ var p=el.parentElement; if(!p) return null; var pr=p.getBoundingClientRect(), pc=win.getComputedStyle(p); return {l:Math.max(0,(r.left-pr.left)*f-(parseFloat(pc.borderLeftWidth)||0)-(parseFloat(pc.paddingLeft)||0)), r:Math.max(0,(pr.right-r.right)*f-(parseFloat(pc.borderRightWidth)||0)-(parseFloat(pc.paddingRight)||0))}; }
+    var info=all.map(function(el){ var r=el.getBoundingClientRect(), f=sc(el); return {el:el,z:zOf(el),vw:r.width*f,vx:vxOf(el,r,f)}; });
+    info.reverse().forEach(function(o){ if(o.vw>0) conv(o.el,o.z,o.vw,o.vx); });
+    var bz=zOf(d.body), hz=zOf(d.documentElement);
+    if(bz!==1||hz!==1){ var z=bz*hz, kids=[].filter.call(d.body.children,function(c){ return !/^(SCRIPT|STYLE|LINK|META)$/.test(c.tagName)&&win.getComputedStyle(c).display!=='none'; });
+      var vk=kids.map(function(c){ var r=c.getBoundingClientRect(), b=d.documentElement.getBoundingClientRect(), f=(b.width>0&&d.documentElement.offsetWidth>0)?d.documentElement.offsetWidth/b.width:1; var bs=win.getComputedStyle(d.body); return {el:c,vw:r.width*f,vx:{l:Math.max(0,(r.left-b.left)*f-(parseFloat(bs.marginLeft)||0)-(parseFloat(bs.paddingLeft)||0)), r:Math.max(0,(b.right-r.right)*f-(parseFloat(bs.marginRight)||0)-(parseFloat(bs.paddingRight)||0))}}; });
+      d.body.style.setProperty('zoom','1','important'); d.documentElement.style.setProperty('zoom','1','important');
+      vk.forEach(function(o){ if(o.vw>0) conv(o.el,z,o.vw,o.vx); }); }
+  }catch(e){ try{ console.warn('nb dezoom',e); }catch(_){} }
+  d.__nbDZ=1; return n;
+};
 /* 1.99.132: على الأندرويد يُصوَّر الملف من الورقة نفسها، فيأخذ ضبط العرض نفسه الذي في المعاينة (لا تصغير خط الجداول الخاص بالمولّد السابق) */
 function rasterPdfDoc(doc){ try{ return !!(window.nbRasterSheetsOn&&window.nbRasterSheetsOn()&&window.nbRasterPdfOn&&window.nbRasterPdfOn()&&doc&&doc.body&&!doc.querySelector('.card')); }catch(e){ return false; } }
 function realHtmlPrint(doc){
@@ -25354,12 +25392,15 @@ function sheetPagesFix(doc){
 function prep(frame,isPdf){
   try{ var d=frame&&(frame.contentDocument||(frame.contentWindow&&frame.contentWindow.document)); if(!d||!d.body) return;
     try{ if(window.nbZoomShim) window.nbZoomShim(d.defaultView); }catch(e){}
-    if(d.body.hasAttribute('data-nb-raw')){ glyphImages(d); fixBidi(d); return; } /* 1.73: أوراق مصمَّمة بالكامل (واجهات السجلات والمخاطبات) لا تمر بتعديلات الجداول والأسماء */
+    if(d.body.hasAttribute('data-nb-raw')){ glyphImages(d); fixBidi(d); try{ if(window.nbDezoomOn&&window.nbDezoomOn()) window.nbDezoom(d); }catch(_){} return; } /* 1.73: أوراق مصمَّمة بالكامل (واجهات السجلات والمخاطبات) لا تمر بتعديلات الجداول والأسماء */
     if(window.nbStageWords) window.nbStageWords(d);
     if(window.nbEl56PrintFix) window.nbEl56PrintFix(d);
     if(window.nbBlankPrep) window.nbBlankPrep(d);
     if(window.nbArabic4Transform) window.nbArabic4Transform(d);
-    widenNames(d); gradebookPrintTune(d); crSequence(d); var gen=isPdf||!realHtmlPrint(d); if(!gen) fitCentralRecord(d); else if(isPdf&&crA4Already(d)) fitCentralRecord(d); /* 1.99.122: معاينة الأندرويد حوّلت السجل الوسطي إلى A4 — ملف PDF يأخذ نفس التصغير فلا يُقص */ fitCards(d); fitNames(d); var ras=gen&&rasterPdfDoc(d); if(gen&&!ras) fitTablesByFont(d); glyphImages(d); fixBidi(d); if(window.nbVerticalHeaderImages) window.nbVerticalHeaderImages(d); sheetPagesFix(d); if(ras) fitWidth(d); else if(gen) paginateForPdf(d); else fitWidth(d); }catch(e){ try{console.warn('nb-fit',e);}catch(_){} }
+    widenNames(d); gradebookPrintTune(d); crSequence(d); var gen=isPdf||!realHtmlPrint(d); if(!gen) fitCentralRecord(d); else if(isPdf&&crA4Already(d)) fitCentralRecord(d); /* 1.99.122: معاينة الأندرويد حوّلت السجل الوسطي إلى A4 — ملف PDF يأخذ نفس التصغير فلا يُقص */ fitCards(d); fitNames(d); var ras=gen&&rasterPdfDoc(d); if(gen&&!ras) fitTablesByFont(d); glyphImages(d); fixBidi(d); if(window.nbVerticalHeaderImages) window.nbVerticalHeaderImages(d); sheetPagesFix(d); if(ras) fitWidth(d); else if(gen) paginateForPdf(d); else fitWidth(d);
+    /* 1.99.135: الأندرويد — الورقة تُقاس بعرض محتوى الطباعة الحقيقي (الورقة ناقص الهوامش)، ثم يُعاد ضبط الجداول، ثم تُحوَّل zoom إلى تحجيم ثابت */
+    try{ if(window.nbDezoomOn&&window.nbDezoomOn()&&!d.querySelector('#pages .page .card')){ var ps0=pageSizeMm(d), fe=d.defaultView&&d.defaultView.frameElement; if(fe&&ps0&&ps0.w>50){ fe.style.width=Math.round(mmToPx(ps0.w-2*ps0.m))+'px'; void d.body.offsetHeight; if(!gen||ras) fitWidth(d); } window.nbDezoom(d); } }catch(_){}
+  }catch(e){ try{console.warn('nb-fit',e);}catch(_){} }
 }
 /* المعاينة: نفس ضبط العرض المستخدم في الطباعة (بلا تحويل النصوص إلى صور)، حتى تظهر الورقة كما ستُطبع وتبقى قابلة للتعديل */
 window.nbPreviewFitWidth=function(d){ try{ fitWidth(d); }catch(e){} };
@@ -50276,6 +50317,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.135','8 كانون الأول 2026',[
+  ['🖨️','طباعة وPDF السجلات على الأندرويد طبق المعاينة','عُرف سبب تصغير الجداول: محرك الأندرويد يرسم تصغير الجداول (zoom) أصغر عند الطباعة وصنع PDF. صار التطبيق يحوّله إلى تصغير ثابت بنفس الحجم الظاهر، ويقيس الورقة بعرض الطباعة الحقيقي، ثم يصنع ملف PDF بنفسه من صور الأوراق — للطباعة وللـ PDF.']
+ ]],
  ['1.99.134','8 كانون الأول 2026',[
   ['↩️','طباعة السجلات والقوائم على الأندرويد كما في 1.99.121','رجعت طباعة وPDF السجلات والقوائم الامتحانية على الأندرويد إلى طريقة الإصدار 1.99.121 نفسها. بطاقات النتائج وباركودات المعلمين تبقى بالطريقة الجديدة المضبوطة.']
  ]],
@@ -56548,7 +56592,7 @@ function legacyZoom(){
 }
 /* 1.99.134: السجلات والقوائم تعود على الأندرويد لطريقة 1.99.121 (طباعة الجهاز نفسها، وPDF كما كان) — التصوير يبقى لبطاقات النتائج وباركودات المعلمين فقط.
    (تجريبياً فقط: localStorage nbRasterSheets=1) */
-window.nbRasterSheetsOn=function(){ try{ return localStorage.getItem('nbRasterSheets')==='1'; }catch(e){ return false; } };
+window.nbRasterSheetsOn=function(){ try{ if(localStorage.getItem('nbRasterSheets')==='0') return false; }catch(e){} return true; };   /* 1.99.135: مفعّل من جديد مع تحويل zoom */
 window.nbRasterPdfOn=function(){ try{ if(localStorage.getItem('nbRasterPdf')==='0') return false; if(localStorage.getItem('nbRasterPdf')==='1') return true; }catch(e){} return isAndroid(); };
 var PX=25.4/96;
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -56653,7 +56697,7 @@ function pageBoxOf(d,el){
 function targetsOf(d){
   var body=d.body; if(!body) return [];
   function vis(el){ return [].filter.call(el.children||[],function(x){ if(/^(script|style|link|meta)$/i.test(x.tagName)) return false; var r=x.getBoundingClientRect(); return r.width>0&&r.height>0; }); }
-  function pageish(x){ return /page|paper|sheet/i.test(String(x.className||'')+' '+(x.id||'')); }
+  function pageish(x){ if(x.classList&&x.classList.contains('nb-dz')&&x.firstElementChild) x=x.firstElementChild; return /page|paper|sheet/i.test(String(x.className||'')+' '+(x.id||'')); }
   var dir=vis(body);
   if(dir.length===1){ var r=dir[0], id=r.id||'', ch=vis(r);
     if(id==='pagesScale'){ var p=r.querySelector('#pages'); if(p){ var pc=vis(p); if(pc.length) return pc; } }
