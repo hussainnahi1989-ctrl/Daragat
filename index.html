@@ -18891,7 +18891,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.132";
+  const APP_VERSION = "1.99.133";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -50276,6 +50276,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.133','8 كانون الأول 2026',[
+  ['🖨️','طباعة وPDF السجلات على أجهزة الأندرويد','إصلاح تصغير الجداول ومحتوى الأوراق (سجل المعلم، سجل درجات الإدارة، القوائم الامتحانية…) عند الطباعة وحفظ PDF على بعض أجهزة الأندرويد، لتخرج مطابقة لأوراق المعاينة بقياسها. وبطاقات الامتحان كاملة بإطارها، والجداول الطويلة تتوزع على الأوراق مع تكرار ترويستها.']
+ ]],
  ['1.99.132','8 كانون الأول 2026',[
   ['🖨️','كل الطباعة وملفات PDF على الأندرويد مطابقة للمعاينة','صارت كل أوراق التطبيق على الأندرويد (السجلات، القوائم، الإنذارات، الإعفاء، الممتلكات، الملاك، خارطة الجلوس، جدول الامتحانات، بطاقات الامتحان، الواجهات…) تُطبع وتُصدَّر PDF صورةً مطابقة لأوراق المعاينة بقياس الورقة وهوامشها، والجداول الطويلة تُقسَّم على الأوراق بين الصفوف بلا قص. الحاسوب والآيفون كما هما.']
  ]],
@@ -56555,14 +56558,15 @@ function shoot(d,pg,k,zf){
     [].forEach.call(cc,function(c,i){ try{ var im=d.createElement('img'); im.src=oc[i].toDataURL('image/png'); im.setAttribute('style',(oc[i].getAttribute('style')||'')+';width:'+oc[i].offsetWidth+'px;height:'+oc[i].offsetHeight+'px'); im.className=oc[i].className; c.parentNode.replaceChild(im,c); }catch(e){} });
     [].forEach.call(cl.querySelectorAll('.qr img,.qr-box img,.mq img'),function(im){ im.style.visibility='hidden'; });
     [].forEach.call(cl.querySelectorAll('script'),function(s){ s.remove(); });
-    cl.style.margin='0'; if(arguments.length>3) cl.style.setProperty('margin','0','important');
+    cl.style.margin='0'; if(gen4) cl.style.setProperty('margin','0','important');
     var css=[].map.call(d.querySelectorAll('style'),function(x){ return x.disabled?'':x.textContent; }).join('\n').replace(/@page\s*\{[^}]*\}/g,'');
     var hc=d.documentElement.className||'', bc=d.body.className||'';
     var xh=new XMLSerializer().serializeToString(cl);
-    var R=gen4?Math.max(1,Math.min(4,Math.round((window.devicePixelRatio||1)*4)/4)):1;   /* 1.99.132: نفس كثافة شاشة الجهاز */
-    var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+(W*R)+'" height="'+(H*R)+'"><foreignObject x="0" y="0" width="'+(W*R)+'" height="'+(H*R)+'">'+
-      '<html xmlns="http://www.w3.org/1999/xhtml" dir="rtl" lang="ar" class="'+esc(hc)+'"'+(R!==1?' style="zoom:'+R+'"':'')+'><head><style>'+css.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</style></head>'+
-      '<body class="'+esc(bc)+'" style="margin:0;padding:0;background:#fff;width:'+W+'px;height:'+H+'px;overflow:hidden"><div id="pages" style="margin:0;padding:0;zoom:'+zf+(window.nbFoCss?window.nbFoCss(k):'')+'">'+xh+'</div></body></html></foreignObject></svg>';
+    /* 1.99.133: بلا zoom على جذر الصورة (بعض أجهزة الأندرويد لا تضربه بـ zoom الجداول فتصغر الجداول) — وتصغير الورقة zf بـ transform */
+    if(zf!==1) xh='<div style="position:absolute;left:0;top:0;width:'+Math.round(pg.offsetWidth)+'px;height:'+Math.round(pg.offsetHeight)+'px;transform:scale('+zf+');transform-origin:0 0">'+xh+'</div>';
+    var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject x="0" y="0" width="'+W+'" height="'+H+'">'+
+      '<html xmlns="http://www.w3.org/1999/xhtml" dir="rtl" lang="ar" class="'+esc(hc)+'"><head><style>'+css.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</style></head>'+
+      '<body class="'+esc(bc)+'" style="margin:0;padding:0;background:#fff;width:'+W+'px;height:'+H+'px;overflow:hidden"><div id="pages" style="margin:0;padding:0;zoom:1'+(zf!==1?';position:relative;width:'+W+'px;height:'+H+'px;overflow:hidden':'')+(window.nbFoCss?window.nbFoCss(k):'')+'">'+xh+'</div></body></html></foreignObject></svg>';
     var img=new Image();
     img.onload=function(){
       try{
@@ -56653,42 +56657,49 @@ function targetsOf(d){
   if(dir.length&&dir.every(pageish)) return dir;
   return [body];
 }
-function cleanClone(d,src){
-  var cl=src.cloneNode(true), oc=src.querySelectorAll('canvas'), cc=cl.querySelectorAll('canvas');
+function cleanClone(d,src,cl0,keepQr){
+  var cl=cl0||src.cloneNode(true), oc=src.querySelectorAll('canvas'), cc=cl.querySelectorAll('canvas');
   [].forEach.call(cc,function(c,i){ try{ var im=d.createElement('img'); im.src=oc[i].toDataURL('image/png'); im.setAttribute('style',(oc[i].getAttribute('style')||'')+';width:'+oc[i].offsetWidth+'px;height:'+oc[i].offsetHeight+'px'); im.className=oc[i].className; c.parentNode.replaceChild(im,c); }catch(e){} });
-  [].forEach.call(cl.querySelectorAll('.qr img,.qr-box img,.mq img'),function(im){ im.style.visibility='hidden'; });
+  if(!keepQr) [].forEach.call(cl.querySelectorAll('.qr img,.qr-box img,.mq img'),function(im){ im.style.visibility='hidden'; });
   [].forEach.call(cl.querySelectorAll('script'),function(x){ x.remove(); });
   /* حقول الإدخال: قيمتها الحالية تظهر في الصورة */
   var oi=src.querySelectorAll('input,textarea,select'), ci=cl.querySelectorAll('input,textarea,select');
   [].forEach.call(ci,function(c,i){ try{ var o=oi[i]; if(c.tagName==='TEXTAREA') c.textContent=o.value; else if(c.tagName==='SELECT'){ [].forEach.call(c.options,function(op,j){ if(j===o.selectedIndex) op.setAttribute('selected','selected'); else op.removeAttribute('selected'); }); } else if(/checkbox|radio/i.test(c.type)){ if(o.checked) c.setAttribute('checked','checked'); else c.removeAttribute('checked'); } else c.setAttribute('value',o.value); }catch(e){} });
   return cl;
 }
-function shootFlow(d,y0,h,Wpx,Hb,k){
+/* 1.99.133: كل ورقة من المحتوى المتدفق تُبنى من نسخة لا تحوي إلا عناصرها (ما قبلها وما بعدها يُخفى)، فلا تعتمد على مواضع مقاسة
+   تختلف قليلاً بين الشاشة والصورة على بعض الأجهزة، ولا يُقص سطر أو يتكرر. ترويسة الجدول المستمر تتكرر كما في طباعة المتصفح. */
+function shootFlow(d,y0,y1,Wpx,Hp,k){
   return new Promise(function(res,rej){
-    var body=d.body, qrs=[], z=zoomOf(d), hr=d.documentElement.getBoundingClientRect();
-    [].forEach.call(body.querySelectorAll('.qr img,.qr-box img,.mq img'),function(im){ var r=im.getBoundingClientRect(); if(r.width<4||r.height<4) return; var top=(r.top-hr.top)*z; if(top+r.height*z<=y0||top>=y0+h) return; var src0=im.getAttribute('src')||'';
-      qrs.push({src:src0,png:(/^data:image\/(png|jpe?g)/i.test(src0)?null:(window.nbQrPng?window.nbQrPng(im):null)),x:(r.left-hr.left)*z*PX,y:(top-y0)*PX,w:r.width*z*PX,h:r.height*z*PX}); });
-    var cl=cleanClone(d,body);
+    var body=d.body, z=zoomOf(d), hr=d.documentElement.getBoundingClientRect(), all=body.querySelectorAll('*'), hide=[];
+    for(var i=0;i<all.length;i++){ var el=all[i]; if(/^(SCRIPT|STYLE)$/.test(el.tagName)) continue;
+      var r=el.getBoundingClientRect(); if(r.height<=0&&r.width<=0) continue;
+      var t=(r.top-hr.top)*z, b=(r.bottom-hr.top)*z;
+      if(b<=y0+0.5||t>=y1-0.5){
+        var th=el.closest&&el.closest('thead'); if(th){ var tb=th.closest('table'); if(tb){ var q=tb.getBoundingClientRect(), qt=(q.top-hr.top)*z, qb=(q.bottom-hr.top)*z; if(qb>y0+0.5&&qt<y1-0.5) continue; } }
+        hide.push(i); } }
+    var cl=body.cloneNode(true), call=cl.querySelectorAll('*');
+    hide.forEach(function(i){ if(call[i]) call[i].style.setProperty('display','none','important'); });
+    cl=cleanClone(d,body,cl,true);
     var css=[].map.call(d.querySelectorAll('style'),function(x){ return x.disabled?'':x.textContent; }).join('\n').replace(/@page\s*\{[^}]*\}/g,'');
     var hc=d.documentElement.className||'', hs=d.documentElement.getAttribute('style')||'', bs=body.getAttribute('style')||'';
     var inner=''; for(var c=cl.firstChild;c;c=c.nextSibling){ try{ inner+=new XMLSerializer().serializeToString(c); }catch(e){} }
-    /* التخطيط داخل الصورة بنفس كثافة شاشة الجهاز (zoom)، فتطابق مواضع الأسطر قياسها في الورقة نفسها ولا ينزاح القطع بين الأوراق */
-    var R=Math.max(1,Math.min(4,Math.round((window.devicePixelRatio||1)*4)/4));
-    var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+(Wpx*R)+'" height="'+(h*R)+'"><foreignObject x="0" y="'+(-y0*R)+'" width="'+(Wpx*R)+'" height="'+(Math.max(Hb,y0+h)*R)+'">'+
-      '<html xmlns="http://www.w3.org/1999/xhtml" dir="'+esc(d.documentElement.getAttribute('dir')||'rtl')+'" lang="ar" class="'+esc(hc)+'" style="'+esc(hs)+';zoom:'+R+'"><head><style>'+css.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</style></head>'+
+    var H=Math.round(Hp);
+    var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+Wpx+'" height="'+H+'"><foreignObject x="0" y="0" width="'+Wpx+'" height="'+H+'">'+
+      '<html xmlns="http://www.w3.org/1999/xhtml" dir="'+esc(d.documentElement.getAttribute('dir')||'rtl')+'" lang="ar" class="'+esc(hc)+'" style="'+esc(hs)+'"><head><style>'+css.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</style></head>'+
       '<body class="'+esc(body.className||'')+'" style="'+esc(bs)+';width:'+Wpx+'px;min-height:0'+(window.nbFoCss?window.nbFoCss(k):'')+'">'+inner+'</body></html></foreignObject></svg>';
     var img=new Image();
-    img.onload=function(){ try{ var cv=document.createElement('canvas'); cv.width=Math.round(Wpx*k); cv.height=Math.max(1,Math.round(h*k)); var x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,cv.width,cv.height); x.drawImage(img,0,0,cv.width,cv.height);
-      var src=cv.toDataURL('image/jpeg',0.9); if(src.length<1500) return rej(new Error('empty')); res({src:src,qrs:qrs,wMm:Wpx*PX,hMm:h*PX}); }catch(e){ rej(e); } };
+    img.onload=function(){ try{ var cv=document.createElement('canvas'); cv.width=Math.round(Wpx*k); cv.height=Math.max(1,Math.round(H*k)); var x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,cv.width,cv.height); x.drawImage(img,0,0,cv.width,cv.height);
+      var src=cv.toDataURL('image/jpeg',0.9); if(src.length<1500) return rej(new Error('empty')); res({src:src,qrs:[],wMm:Wpx*PX,hMm:H*PX}); }catch(e){ rej(e); } };
     img.onerror=function(){ rej(new Error('svg-load')); };
     img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   });
 }
 function zoomOf(d){ try{ var b=d.documentElement, r=b.getBoundingClientRect().width, z=(r>0&&b.offsetWidth>0)?b.offsetWidth/r:1; return (z>0.2&&z<5)?z:1; }catch(e){ return 1; } }
-function slicesOf(H,P,c){
+function slicesOf(H,P,c,P2){
   if(H<=P+1) return [[0,H]];
-  var out=[], y0=0, g=0; c=c.slice().sort(function(a,b){ return a-b; });
-  while(y0<H-1&&g++<400){ var lim=y0+P; if(lim>=H-1){ out.push([y0,H]); break; } var best=-1; for(var i=0;i<c.length;i++){ if(c[i]>y0+P*0.3&&c[i]<=lim+0.5) best=c[i]; } var y1=best>0?best:lim; out.push([y0,y1]); y0=y1; }
+  var out=[], y0=0, g=0; c=c.slice().sort(function(a,b){ return a-b; }); P2=P2||P;
+  while(y0<H-1&&g++<400){ var lim=y0+(out.length?P2:P); if(lim>=H-1){ out.push([y0,H]); break; } var best=-1; for(var i=0;i<c.length;i++){ if(c[i]>y0+P*0.3&&c[i]<=lim+0.5) best=c[i]; } var y1=best>0?best:lim; out.push([y0,y1]); y0=y1; }
   return out;
 }
 function wait(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
@@ -56701,11 +56712,13 @@ function atomBreaks(d,hr,z,ih){
     if(!atom){ var kids=el.children, blk=false; for(var j=0;j<kids.length;j++){ var dsp=win.getComputedStyle(kids[j]).display; if(!/^inline/.test(dsp)&&dsp!=='none'){ blk=true; break; } } atom=!blk&&String(el.textContent||'').trim().length>0; if(!atom){ for(var tn=el.firstChild;tn;tn=tn.nextSibling){ if(tn.nodeType===3&&/\S/.test(tn.nodeValue)){ atom=true; break; } } } }
     var r=el.getBoundingClientRect();
     if(!atom&&ih&&el!==d.body&&r.height*z>0&&r.height*z<=ih*0.12&&!el.querySelector('table')) atom=true;   /* كتلة صغيرة (مثل عنوان من سطرين) لا تُقسم */
-    if(!atom) continue; if(el.parentElement&&el.parentElement.closest&&el.parentElement.closest('tr')) continue; if(r.height<=0||r.width<=0) continue; iv.push([(r.top-hr.top)*z,(r.bottom-hr.top)*z]); }
+    if(!atom) continue; if(el.parentElement&&el.parentElement.closest&&el.parentElement.closest('tr')) continue; if(r.height<=0||r.width<=0) continue; iv.push([(r.top-hr.top)*z,(r.bottom-hr.top)*z,tg==='TR'&&!(el.parentElement&&/^THEAD$/.test(el.parentElement.tagName))]); }
   /* تُدمج المساحات المشغولة، ويُقطع في منتصف الفراغ بينها (لا عند حافة السطر، فحروف العنوان البارزة لا تُقص) */
   iv.sort(function(a,b){ return a[0]-b[0]; }); var m=[], c=[];
   iv.forEach(function(a){ var l=m[m.length-1]; if(l&&a[0]<l[1]+0.6) l[1]=Math.max(l[1],a[1]); else m.push([a[0],a[1]]); });
   for(var q=1;q<m.length;q++) c.push((m[q-1][1]+m[q][0])/2);
+  /* صفوف الجداول متلاصقة: حدّ كل صف موضع قطع صالح ما لم يقع داخل عنصر آخر */
+  iv.forEach(function(a){ if(!a[2]) return; var y=a[1]; for(var k=0;k<iv.length;k++){ if(iv[k][0]<y-0.6&&iv[k][1]>y+0.6) return; } c.push(y); });
   return c;
 }
 window.nbRasterAnyShotsFor=function(frame){
@@ -56730,9 +56743,11 @@ window.nbRasterAnyShotsFor=function(frame){
     }
     /* محتوى متدفق: عرضه بعرض الورقة ثم تقسيمه عند حدود الصفوف والعناصر */
     if(d.documentElement.scrollWidth>iw+6) throw new Error('too-wide');
-    var Hb=Math.max(d.documentElement.scrollHeight,d.body.scrollHeight), br=atomBreaks(d,hr,z,ih);
-    var sl=slicesOf(Hb,ih,br).filter(function(s){ return s[1]-s[0]>4; }); if(sl.length){ var ls=sl[sl.length-1]; ls[1]=Math.min(ls[0]+ih,ls[1]+16); } Hb+=16;   /* هامش صغير أسفل آخر ورقة حتى لا يُقص سطر التذييل */ if(sl.length>60) throw new Error('too-long');
-    return sl.reduce(function(p,s){ return p.then(function(){ return shootFlow(d,s[0],s[1]-s[0],Math.round(iw),Hb,k).then(function(r){ r.place={x:B.ml, y:B.mt, w:r.wMm, h:r.hMm, f:1}; out.push(r); }); }); },Promise.resolve()).then(function(){ return out; });
+    var Hb=Math.max(d.documentElement.scrollHeight,d.body.scrollHeight), br=atomBreaks(d,hr,z,ih), thM=0;
+    [].forEach.call(d.querySelectorAll('thead'),function(t){ thM=Math.max(thM,t.getBoundingClientRect().height*z); });
+    /* سعة الورقة مع هامش أمان (2%)، والأوراق التالية تحسب ترويسة الجدول المتكررة */
+    var P1=ih*0.98, sl=slicesOf(Hb,P1,br,Math.max(P1*0.5,P1-thM)).filter(function(s){ return s[1]-s[0]>4; }); if(sl.length>60) throw new Error('too-long');
+    return sl.reduce(function(p,s){ return p.then(function(){ return shootFlow(d,s[0],s[1],Math.round(iw),ih,k).then(function(r){ r.place={x:B.ml, y:B.mt, w:r.wMm, h:r.hMm, f:1}; out.push(r); }); }); },Promise.resolve()).then(function(){ return out; });
   }).then(function(shots){ restore(); return (shots&&shots.length)?{shots:shots,w:B.W,h:B.H}:null; },
     function(e){ restore(); try{ console.warn('nb any raster → vector PDF',e); }catch(_){} return null; });
 };
