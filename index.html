@@ -18891,7 +18891,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.136";
+  const APP_VERSION = "1.99.137";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -19786,8 +19786,12 @@ window.ABOUT_SUPPORT_PHONE = ABOUT_SUPPORT_PHONE;
       var w = b.getBoundingClientRect().width; a.parentNode.removeChild(a);
       win.__nbZS = 1; if(!(w > 75)) return; win.__nbZS = 2;
       var EP = win.Element.prototype, RP = win.Range && win.Range.prototype;
+      /* 1.99.137: على أجهزة الأندرويد (WebView قبل كروم 128) يعيد عنصر الجذر <html> تكبيراً يساوي كثافة الشاشة (مثلاً 2.1875)
+         وهو ليس تكبيراً من الورقة — كان يدخل في الحساب فتُضرب كل المقاسات بكثافة الشاشة، فيُصغَّر الجدول والسجل الوسطي في الطباعة وPDF.
+         لذلك يُحسب تكبير العناصر نسبةً إلى تكبير الجذر */
+      var RZ = function(){ try{ var v = parseFloat(win.getComputedStyle(d.documentElement).zoom); return (v > 0 && isFinite(v)) ? v : 1; }catch(e){ return 1; } };
       function Z(n){ while(n && n.nodeType !== 1) n = n.parentNode; var z = 1;
-        for(; n && n.nodeType === 1; n = n.parentElement){ var v = parseFloat(win.getComputedStyle(n).zoom); if(v > 0 && isFinite(v)) z *= v; } return z; }
+        for(; n && n.nodeType === 1; n = n.parentElement){ var v = parseFloat(win.getComputedStyle(n).zoom); if(v > 0 && isFinite(v)) z *= v; } return z / RZ(); }
       function sc(r, z){ var o = {left: r.left * z, top: r.top * z, right: r.right * z, bottom: r.bottom * z, width: r.width * z, height: r.height * z}; o.x = o.left; o.y = o.top; o.toJSON = function(){ return o; }; return o; }
       function list(rs, z){ var out = [].map.call(rs, function(r){ return sc(r, z); }); out.item = function(i){ return out[i] || null; }; return out; }
       var gb = EP.getBoundingClientRect, gc = EP.getClientRects;
@@ -20149,6 +20153,7 @@ window.ABOUT_SUPPORT_PHONE = ABOUT_SUPPORT_PHONE;
     function zUp(el){
       if(!el || el.nodeType !== 1) return 1; if(ZK && ZK.has(el)) return ZK.get(el);
       var z = 1; for(var n = el; n && n.nodeType === 1; n = n.parentElement){ var v = parseFloat(win.getComputedStyle(n).zoom); if(v > 0 && isFinite(v)) z *= v; }
+      try{ var rz = parseFloat(win.getComputedStyle(win.document.documentElement).zoom); if(rz > 0 && isFinite(rz)) z /= rz; }catch(e){}   /* 1.99.137: تكبير الجذر = كثافة الشاشة على الأندرويد، ليس من الورقة */
       z = z > 1.001 ? z : 1; if(ZK) ZK.set(el, z); return z;
     }
     function baseText(st, el){
@@ -20237,6 +20242,7 @@ window.ABOUT_SUPPORT_PHONE = ABOUT_SUPPORT_PHONE;
     /* 1.99.122: داخل CSS zoom (السجل الوسطي على A4 في الأندرويد) scrollHeight بلا تصغير بينما المواضع مصغّرة — يُوحَّد المقياس فلا تنقسم الورقة إلى ورقتين */
     var sW = target.scrollWidth, sH = target.scrollHeight;
     try{ var zz = 1; for(var zn = target; zn && zn.nodeType === 1; zn = zn.parentElement){ var zv = parseFloat(win.getComputedStyle(zn).zoom); if(zv > 0 && isFinite(zv)) zz *= zv; }
+      try{ var rz2 = parseFloat(win.getComputedStyle(win.document.documentElement).zoom); if(rz2 > 0 && isFinite(rz2)) zz /= rz2; }catch(e){}   /* 1.99.137 */
       var oh = zz !== 1 ? target.offsetHeight : 0, ow = zz !== 1 ? target.offsetWidth : 0;
       if(oh > 20 && base.height > 0){ var kh = base.height / oh; if(Math.abs(kh - 1) > 0.02) sH = sH * kh; }
       if(ow > 20 && base.width > 0){ var kw = base.width / ow; if(Math.abs(kw - 1) > 0.02) sW = sW * kw; }
@@ -50339,6 +50345,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.137','8 كانون الأول 2026',[
+  ['🎯','السبب الحقيقي لتصغير السجلات في طباعة وPDF الأندرويد','محرك الأندرويد يعطي جذر الورقة تكبيراً يساوي كثافة الشاشة (مثل 2.19)، وكان يدخل في حساب المقاسات فتُضرب كل القياسات به، فيُصغَّر الجدول والسجل الوسطي. صار التكبير يُحسب نسبةً إلى الجذر فتخرج الأوراق بقياس المعاينة.']
+ ]],
  ['1.99.136','8 كانون الأول 2026',[
   ['🛡️','فحص الأوراق قبل الطباعة وPDF على الأندرويد','قبل إخراج أي سجل يفحص التطبيق صور الأوراق: مقياس المليمتر، وعرض الورقة، وظهور إطارها كاملاً من الحواف الأربع. إن لم تنجح الفحوص لا يُخرج ملفاً مخالفاً، بل يفتح طباعة الجهاز (ومنها حفظ بتنسيق PDF). ويظهر أسفل الشاشة سطر تشخيص صغير يبيّن الطريقة المستعملة (مؤقتاً).']
  ]],
