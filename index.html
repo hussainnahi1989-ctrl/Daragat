@@ -10508,14 +10508,17 @@ function printDashNameList(orientation){
   const logoHtml=APP.school.logo?'<img src="'+APP.school.logo+'" alt="">':'<span>شعار<br>المدرسة</span>';
   const year=(typeof EXAMS_STATE!=='undefined'&&EXAMS_STATE.monthly&&EXAMS_STATE.monthly.academicYear)||'2025 / 2026';
   const rows=clone.tBodies.length?Array.from(clone.tBodies[0].rows):[];
-  const per=22, pages=Math.max(1,Math.ceil(rows.length/per));
+  /* 1.99.138: الأسماء تملأ الورقة إلى نهايتها ثم تبدأ ورقة جديدة (مثل باقي السجلات)، وتُعاد توزيعها عند تغيير ارتفاع الصف أو الخط في المعاينة */
+  const per=Math.max(1,rows.length), pages=1;
   let html='';
+  const nCols=(function(){ var r=rows[0]; return r?r.cells.length:0; })();
+  const colg=nCols===3?'<colgroup><col style="width:10mm"><col style="width:58%"><col></colgroup>':'';
   for(let p=0;p<pages;p++){
     const slice=rows.slice(p*per,(p+1)*per).map(function(r){return r.outerHTML;}).join('');
-    html+='<section class="print-page"><header class="modern-head"><div class="logo">'+logoHtml+'</div><div class="head-center"><div class="school-name">'+escapeHtml(APP.school.name||'')+'</div><div class="document-title">'+escapeHtml(title)+'</div><div class="stage-name">'+escapeHtml(typeof gradebookStageTitle==='function'?gradebookStageTitle():'')+'</div></div><div class="year-box"><small>العام الدراسي</small><strong>'+escapeHtml(year)+'</strong></div></header><div class="gold-line"></div><section class="info-bar"><div class="info-item"><b>النوع:</b> '+escapeHtml(title)+'</div><div class="info-item"><b>العدد:</b> '+rows.length+'</div><div class="info-item"><b>المدير:</b> '+escapeHtml(APP.school.principal||'—')+'</div></section><table class="dash-print-table"><thead>'+(clone.tHead?clone.tHead.innerHTML:'')+'</thead><tbody>'+slice+'</tbody></table></section>';
+    html+='<main class="exam-list-page print-page nb-dash-page"><div class="nb-dash-head"><header class="modern-head"><div class="logo">'+logoHtml+'</div><div class="head-center"><div class="school-name">'+escapeHtml(APP.school.name||'')+'</div><div class="document-title">'+escapeHtml(title)+'</div><div class="stage-name">'+escapeHtml(typeof gradebookStageTitle==='function'?gradebookStageTitle():'')+'</div></div><div class="year-box"><small>العام الدراسي</small><strong>'+escapeHtml(year)+'</strong></div></header><div class="gold-line"></div><section class="info-bar"><div class="info-item"><b>النوع:</b> '+escapeHtml(title)+'</div><div class="info-item"><b>العدد:</b> '+rows.length+'</div><div class="info-item"><b>المدير:</b> '+escapeHtml(APP.school.principal||'—')+'</div></section></div><div class="sheet-table-wrap"><table class="dash-print-table">'+colg+'<thead>'+(clone.tHead?clone.tHead.innerHTML:'')+'</thead><tbody>'+slice+'</tbody></table></div></main>';
   }
   const pageW=landscape?'297mm':'210mm'; const pageH=landscape?'210mm':'297mm';
-  const css=printThemeRootCss()+'@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:7mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{margin:0;background:#fff;font-family:Tahoma,sans-serif;color:#263238}.print-page{width:100%;min-height:277mm;border:1.5px solid #7a0e2e;border-radius:8px;padding:0 0 8mm;page-break-after:always}.print-page:last-child{page-break-after:auto}.modern-head{display:grid;grid-template-columns:26mm 1fr 26mm;align-items:center;min-height:29mm;padding:3.5mm 6mm;background:linear-gradient(125deg,#5f0d27 0%,#8f153a 58%,#b68a24 100%);color:#fff}.logo{width:20mm;height:20mm;border-radius:50%;background:#fff;overflow:hidden;margin:auto}.logo img{width:100%;height:100%;object-fit:cover}.head-center{text-align:center}.school-name{font-size:20px;font-weight:900}.document-title{font-size:16px;font-weight:900;color:#ffe39a}.stage-name{font-size:12px}.year-box{text-align:center;background:rgba(0,0,0,.18);border-radius:8px;padding:2mm}.year-box small{display:block;font-size:9px}.gold-line{height:2.2mm;background:linear-gradient(90deg,#d4af37,#fff3b0,#d4af37)}.info-bar{display:flex;justify-content:space-between;gap:8px;padding:3mm 5mm;background:#fff8e6;border-bottom:1px solid #e4cf91;font-size:12px;font-weight:800}.dash-print-table{width:100%;border-collapse:collapse;margin-top:3mm;font-size:13px}.dash-print-table th,.dash-print-table td{border:1px solid #b08d2a;padding:2mm;text-align:center}.dash-print-table th{background:#7a0e2e;color:#fff}.dash-print-table td.name{text-align:right;font-weight:800}';
+  const css=printThemeRootCss()+'@page{size:A4 '+(landscape?'landscape':'portrait')+';margin:7mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{margin:0;background:#fff;font-family:Tahoma,sans-serif;color:#263238}.print-page{width:100%;height:'+(landscape?'196mm':'283mm')+';display:flex;flex-direction:column;overflow:hidden;border:1.5px solid #7a0e2e;border-radius:8px;padding:0 0 4mm;page-break-after:always;break-after:page}.print-page:last-child{page-break-after:auto;break-after:auto}.nb-dash-head{flex:0 0 auto}.sheet-table-wrap{flex:1 1 auto;min-height:0;overflow:hidden;padding:0 2mm}.dash-print-table thead{display:table-header-group}.modern-head{display:grid;grid-template-columns:26mm 1fr 26mm;align-items:center;min-height:29mm;padding:3.5mm 6mm;background:linear-gradient(125deg,#5f0d27 0%,#8f153a 58%,#b68a24 100%);color:#fff}.logo{width:20mm;height:20mm;border-radius:50%;background:#fff;overflow:hidden;margin:auto}.logo img{width:100%;height:100%;object-fit:cover}.head-center{text-align:center}.school-name{font-size:20px;font-weight:900}.document-title{font-size:16px;font-weight:900;color:#ffe39a}.stage-name{font-size:12px}.year-box{text-align:center;background:rgba(0,0,0,.18);border-radius:8px;padding:2mm}.year-box small{display:block;font-size:9px}.gold-line{height:2.2mm;background:linear-gradient(90deg,#d4af37,#fff3b0,#d4af37)}.info-bar{display:flex;justify-content:space-between;gap:8px;padding:3mm 5mm;background:#fff8e6;border-bottom:1px solid #e4cf91;font-size:12px;font-weight:800}.dash-print-table{width:100%;border-collapse:collapse;margin-top:3mm;font-size:13px}.dash-print-table th,.dash-print-table td{border:1px solid #b08d2a;padding:2mm;text-align:center}.dash-print-table th{background:#7a0e2e;color:#fff}.dash-print-table td.name{text-align:right;font-weight:800}';
   const frame=document.createElement('iframe');frame.style.cssText='position:fixed;left:-10000px;top:0;width:'+pageW+';height:'+pageH+';border:0';document.body.appendChild(frame);
   const doc=frame.contentDocument||frame.contentWindow.document;doc.open();
   doc.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>'+escapeHtml(title)+'</title><style>'+css+'</style><style>'+printThemeRootCss()+'</style></head><body>'+html+'</body></html>');
@@ -18891,7 +18894,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.137";
+  const APP_VERSION = "1.99.138";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -50345,6 +50348,10 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.138','8 كانون الأول 2026',[
+  ['📄','قوائم الموجز العام تملأ الورقة','قوائم الموجز العام صارت تملأ ورقة A4 بالأسماء إلى نهايتها ثم تبدأ ورقة جديدة، وتُعاد توزيعها عند تغيير ارتفاع الصف أو الخط في المعاينة، وعمود الاسم بعرض مناسب.'],
+  ['🖨️','طباعة وPDF الأندرويد','تثبيت إصلاح مطابقة الطباعة والـ PDF للمعاينة على الأندرويد، وإخفاء سطر التشخيص.']
+ ]],
  ['1.99.137','8 كانون الأول 2026',[
   ['🎯','السبب الحقيقي لتصغير السجلات في طباعة وPDF الأندرويد','محرك الأندرويد يعطي جذر الورقة تكبيراً يساوي كثافة الشاشة (مثل 2.19)، وكان يدخل في حساب المقاسات فتُضرب كل القياسات به، فيُصغَّر الجدول والسجل الوسطي. صار التكبير يُحسب نسبةً إلى الجذر فتخرج الأوراق بقياس المعاينة.']
  ]],
@@ -56629,7 +56636,8 @@ function legacyZoom(){
 window.nbRasterPrintOn=function(){ try{ if(localStorage.getItem('nbRasterPrint')==='0') return false; }catch(e){} return true; };   /* الطباعة = نفس ملف الـ PDF المفحوص، وإلا طابعة الجهاز */
 /* 1.99.136 (مؤقت للتشخيص): سطر صغير أسفل الشاشة يبيّن طريقة صنع الطباعة/PDF على الأندرويد — يُغلق باللمس */
 window.nbShowPrintDiag=function(title,txt){
-  try{ if(!(window.nbRasterPdfOn&&window.nbRasterPdfOn())) return; var el=document.getElementById('nbPrDiag'); if(el) el.remove();
+  try{ if(!(window.nbRasterPdfOn&&window.nbRasterPdfOn())) return; try{ if(localStorage.getItem('nbPrintDiag')!=='1') return; }catch(_){ return; }   /* 1.99.138: التشخيص مخفي (يُظهر فقط عند الطلب) */
+    var el=document.getElementById('nbPrDiag'); if(el) el.remove();
     el=document.createElement('div'); el.id='nbPrDiag'; el.setAttribute('dir','ltr');
     el.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483647;background:rgba(20,24,33,.94);color:#e8eefc;font:12px/1.5 monospace;padding:8px 10px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.4);white-space:pre-wrap;word-break:break-all';
     el.textContent='['+(window.__nbAppVersion||'')+'] '+title+'\n'+(txt||'');
