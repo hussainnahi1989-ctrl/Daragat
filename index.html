@@ -18891,7 +18891,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.127";
+  const APP_VERSION = "1.99.128";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -50215,6 +50215,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.128','7 كانون الأول 2026',[
+  ['📄','PDF النتائج والباركودات على الأندرويد','على بعض أجهزة الأندرويد كانت أوراق PDF (نتائج الطلاب، باركودات المعلمين، الهويات) تخرج مكبّرة ومقصوصة رغم سلامة المعاينة والطباعة. الآن يُفحص الجهاز قبل التصدير ويُصحَّح القياس تلقائياً فتخرج الأوراق مطابقة للمعاينة.','PDF']
+ ]],
  ['1.99.127','7 كانون الأول 2026',[
   ['🧮','مسح درجة الامتحان النهائي','في سجل المعلم (الخامس والسادس) عند مسح درجة الامتحان النهائي تُمسح «الدرجة النهائية» أيضاً ولا تعود بعد إعادة الفتح.','سجل المعلم'],
   ['📋','مهام تطبيق الأستاذ مع أسماء الصفوف المعدّلة','عند تغيير أسماء الصفوف (مثل «السادس الإعدادي الإسلامي») تظهر الشعب والمواد في نافذة المهام ويمكن تكليف الأستاذ بها.','الأجهزة ← المهام']
@@ -55352,6 +55355,62 @@ Z+' .emblem{box-shadow:0 .8mm 2.4mm rgba(0,0,0,.16)!important}'+
 })();
 </script>
 <script>
+/* ===== nb-v1.99.128: فحص محرك الجهاز قبل تصوير أوراق PDF =====
+   بعض أجهزة الأندرويد (نسخ WebView معيّنة) ترسم محتوى الصورة المصغّرة (SVG foreignObject) مكبَّراً أو مزاحاً،
+   فتخرج أوراق PDF مقصوصة (نتائج الطلاب، باركودات المعلمين، الهويات) رغم أن المعاينة والطباعة سليمتان.
+   قبل التصوير يُرسم نموذج صغير معروف المواضع ويُقاس: إن كان الجهاز يكبّر/يزيح يُعوَّض ذلك بدقة،
+   وإن تعذّر التعويض يُستعمل مولّد PDF الآخر (المرسوم). الأجهزة السليمة لا يتغير عندها شيء. */
+(function(){
+'use strict';
+if(window.nbFoProbe) return;
+var cache={};
+function measure(k,P){
+  P=P||[10,60];
+  return new Promise(function(res){
+    var W=300,H=300;
+    var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject x="0" y="0" width="'+W+'" height="'+H+'">'+
+      '<html xmlns="http://www.w3.org/1999/xhtml" dir="rtl" lang="ar"><head><style>html,body{margin:0;padding:0}</style></head><body style="margin:0;padding:0;background:#fff;width:'+W+'px;height:'+H+'px;overflow:hidden"><div id="pages" style="margin:0;padding:0;position:relative;width:'+W+'px;height:'+H+'px'+(window.__nbFoTest||'')+'">'+
+      '<div style="position:absolute;left:'+P[0]+'px;top:'+P[0]+'px;width:10px;height:10px;background:#ff0000"></div><div style="position:absolute;left:'+P[1]+'px;top:'+P[1]+'px;width:10px;height:10px;background:#0000ff"></div></div></body></html></foreignObject></svg>';
+    var img=new Image(), done=false, fin=function(v){ if(!done){ done=true; res(v); } };
+    img.onload=function(){
+      try{
+        var cw=Math.round(W*k), ch=Math.round(H*k), cv=document.createElement('canvas'); cv.width=cw; cv.height=ch;
+        var x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,cw,ch); x.drawImage(img,0,0,cw,ch);
+        var d=x.getImageData(0,0,cw,ch).data, R={n:0,x:0,y:0}, B={n:0,x:0,y:0};
+        for(var yy=0;yy<ch;yy+=1){ for(var xx=0;xx<cw;xx+=1){ var i=(yy*cw+xx)*4, r=d[i],g=d[i+1],b=d[i+2];
+          if(r>200&&g<60&&b<60){ R.n++; R.x+=xx; R.y+=yy; } else if(b>200&&r<60&&g<60){ B.n++; B.x+=xx; B.y+=yy; } } }
+        if(!R.n||!B.n) return fin({bad:true});
+        var rx=R.x/R.n/k, ry=R.y/R.n/k, bx=B.x/B.n/k, by=B.y/B.n/k;
+        var dd=P[1]-P[0], sx=(bx-rx)/dd, sy=(by-ry)/dd; if(!(sx>0.2&&sy>0.2)) return fin({bad:true});
+        var s=(sx+sy)/2, ox=rx-(P[0]+5)*s, oy=ry-(P[0]+5)*s;
+        fin({s:s,ox:ox,oy:oy,ok:Math.abs(s-1)<0.02&&Math.abs(ox)<1.5&&Math.abs(oy)<1.5});
+      }catch(e){ fin(null); }
+    };
+    img.onerror=function(){ fin(null); };
+    setTimeout(function(){ fin(null); },4000);
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  });
+}
+/* يعيد: '' (سليم) أو نص CSS للتعويض، أو null إذا يجب ترك التصوير */
+window.nbFoProbe=function(k){
+  k=k||2; if(cache[k]!==undefined) return Promise.resolve(cache[k]);
+  return measure(k).then(function(m){ return (m&&m.bad)?measure(k,[120,170]):m; }).then(function(m){ return (m&&m.bad)?measure(k,[220,260]):m; }).then(function(m){
+    if(!m){ cache[k]=''; return ''; }            /* تعذر القياس (مثلاً الآيفون): كما كان سابقاً */
+    if(m.bad){ cache[k]=null; return null; }
+    if(m.ok){ cache[k]=''; return ''; }
+    var css=';transform-origin:0 0;transform:translate('+(-m.ox/m.s).toFixed(3)+'px,'+(-m.oy/m.s).toFixed(3)+'px) scale('+(1/m.s).toFixed(5)+')';
+    window.__nbFoTest=css;
+    return measure(k,[120,170]).then(function(m2){ window.__nbFoTest='';
+      var good=m2&&!m2.bad&&m2.ok; cache[k]=good?css:null;
+      try{ console.warn('nb-fo probe',JSON.stringify(m),good?'→ compensated':'→ fallback to vector PDF'); }catch(e){}
+      return cache[k]; });
+  });
+};
+window.nbFoCss=function(k){ var v=cache[k||2]; return v||''; };
+})();
+</script>
+
+<script>
 /* ===== nb-v1.99.99 =====
    (1) صور الطلاب: التقاط بالكاميرا أو اختيار من الجهاز، قصّ 3:4 وتصغير (~25 ك.ب)، حفظ منفصل في IndexedDB على الجهاز
        (لا تدخل في بيانات المدرسة ولا المزامنة، فلا تثقل الحفظ ولا تمس الزبائن المفعّلين).
@@ -55936,7 +55995,7 @@ function rasterize(d,k){
       [].forEach.call(pg.querySelectorAll('.mq img,.qr img'),function(im){ var r=im.getBoundingClientRect(); qrs.push({src:im.getAttribute('src'),x:(r.left-R.left)*PX,y:(r.top-R.top)*PX,w:r.width*PX,h:r.height*PX}); });
       var cl=pg.cloneNode(true); [].forEach.call(cl.querySelectorAll('.mq img,.qr img'),function(im){ im.style.visibility='hidden'; });
       var xh=ser.serializeToString(cl);
-      var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject x="0" y="0" width="'+W+'" height="'+H+'"><div xmlns="http://www.w3.org/1999/xhtml" dir="rtl" lang="ar" style="width:'+W+'px;height:'+H+'px;margin:0;padding:0;background:#fff"><style>'+css.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</style>'+xh+'</div></foreignObject></svg>';
+      var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject x="0" y="0" width="'+W+'" height="'+H+'"><div xmlns="http://www.w3.org/1999/xhtml" dir="rtl" lang="ar" style="width:'+W+'px;height:'+H+'px;margin:0;padding:0;background:#fff'+(window.nbFoCss?window.nbFoCss(k):'')+'"><style>'+css.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</style>'+xh+'</div></foreignObject></svg>';
       var img=new Image();
       img.onload=function(){
         try{
@@ -55949,7 +56008,8 @@ function rasterize(d,k){
       img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
     });
   }
-  var out=[]; return pages.reduce(function(p,pg){ return p.then(function(){ return one(pg).then(function(r){ out.push(r); }); }); },Promise.resolve()).then(function(){ return out; });
+  var out=[]; return (window.nbFoProbe?window.nbFoProbe(k):Promise.resolve('')).then(function(adj){ if(adj===null) throw new Error('fo-engine');   /* 1.99.128 */
+    return pages.reduce(function(p,pg){ return p.then(function(){ return one(pg).then(function(r){ out.push(r); }); }); },Promise.resolve()).then(function(){ return out; }); });
 }
 function rasterDocHtml(title,shots,landscape){
   var w=landscape?297:210, h=landscape?210:297;
@@ -56417,7 +56477,7 @@ function shoot(d,pg,k){
     var xh=new XMLSerializer().serializeToString(cl);
     var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject x="0" y="0" width="'+W+'" height="'+H+'">'+
       '<html xmlns="http://www.w3.org/1999/xhtml" dir="rtl" lang="ar" class="'+esc(hc)+'"><head><style>'+css.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</style></head>'+
-      '<body class="'+esc(bc)+'" style="margin:0;padding:0;background:#fff;width:'+W+'px;height:'+H+'px;overflow:hidden"><div id="pages" style="margin:0;padding:0;zoom:1">'+xh+'</div></body></html></foreignObject></svg>';
+      '<body class="'+esc(bc)+'" style="margin:0;padding:0;background:#fff;width:'+W+'px;height:'+H+'px;overflow:hidden"><div id="pages" style="margin:0;padding:0;zoom:1'+(window.nbFoCss?window.nbFoCss(k):'')+'">'+xh+'</div></body></html></foreignObject></svg>';
     var img=new Image();
     img.onload=function(){
       try{
@@ -56454,7 +56514,8 @@ function rasterCards(frame){
   try{ if(window.nbCardFitDoc) window.nbCardFitDoc(d); }catch(e){}
   var pages=pagesOf(d); if(!pages.length) return Promise.reject(new Error('no-pages'));
   var k=pages.length>20?1.6:2, out=[];
-  return pages.reduce(function(p,pg){ return p.then(function(){ return shoot(d,pg,k).then(function(r){ out.push(r); }); }); },Promise.resolve()).then(function(){ return out; });
+  return (window.nbFoProbe?window.nbFoProbe(k):Promise.resolve('')).then(function(adj){ if(adj===null) throw new Error('fo-engine');   /* 1.99.128 */
+    return pages.reduce(function(p,pg){ return p.then(function(){ return shoot(d,pg,k).then(function(r){ out.push(r); }); }); },Promise.resolve()).then(function(){ return out; }); });
 }
 window.nbRasterCards=rasterCards;
 /* يُستدعى من مولّد PDF: إن كانت أوراق بطاقات نتائج على الأندرويد يعيد إطاراً جديداً بصور الأوراق، وإلا null */
