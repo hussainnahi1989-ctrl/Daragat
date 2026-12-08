@@ -18891,7 +18891,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.135";
+  const APP_VERSION = "1.99.136";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -20650,6 +20650,7 @@ window.ABOUT_SUPPORT_PHONE = ABOUT_SUPPORT_PHONE;
   window.nbPdfFromShots = pdfFromShots;
   window.nbPdfStoreBlob = function(blob, filename, destination){ return pdfStoreBlob(blob, filename, destination); };
   async function rasterBlobFor(frame, filename){
+    try{ window.__nbDiag = {}; }catch(_){}
     try{ try{ if(window.nbRasterPdfOn && window.nbRasterPdfOn() && typeof applyDigitsToPrintDoc === 'function') applyDigitsToPrintDoc(frame.contentDocument); }catch(e){}   /* 1.99.132: نفس الأرقام التي يكتبها المولّد السابق */
       var r = window.nbRasterShotsFor ? await window.nbRasterShotsFor(frame) : null;
       if((!r || !r.shots || !r.shots.length) && window.nbRasterSheetShotsFor) r = await window.nbRasterSheetShotsFor(frame);   /* 1.99.131 */
@@ -20658,12 +20659,23 @@ window.ABOUT_SUPPORT_PHONE = ABOUT_SUPPORT_PHONE;
     catch(e){ try{ console.warn('nb raster shots → DOM PDF', e); }catch(_){} return null; }
   }
   // ---------------------------------------------------------------- capture (PDF button flows)
+  /* 1.99.136: على تطبيق الأندرويد إن لم تنجح فحوص صور الأوراق لا يُصنع ملف قد يكون مخالفاً للمعاينة:
+     تُفتح طباعة الجهاز نفسها (ومنها «حفظ بتنسيق PDF») وهي مطابقة للطباعة */
+  function nativePdfFallbackOk(frame){ try{ var d = frame.contentDocument; return !!(window.nbRasterPdfOn && window.nbRasterPdfOn() && nativeHas('printHtml') && d && !d.querySelector('#pages .page .card')); }catch(e){ return false; } }
+  async function nativePdfFallback(frame){
+    var snap = frameSnapshot(frame), info = pageInfoFor(frame, snap);
+    try{ if(window.nbShowPrintDiag) window.nbShowPrintDiag('اختر «حفظ بتنسيق PDF» من نافذة الطباعة', window.nbPrintDiagText ? window.nbPrintDiagText() : ''); }catch(_){}
+    var o = nativeOutcome(await nativeInvoke('printHtml', snap.html, JSON.stringify(info)));
+    return (o === 'ok' || o === 'cancel') ? 'native' : null;
+  }
   async function capturePrintFrame(frame, filename, destination){
     if(PDF_BUSY) return;
     PDF_BUSY = true; pdfToast('جاري إنشاء ملف PDF حقيقي…');
     try{
       var blob = await rasterBlobFor(frame, filename);   /* 1.99.129: الأوراق المصوَّرة تُوضع مباشرة بقياس الورقة */
+      if(!blob && nativePdfFallbackOk(frame)){ pdfToast(''); if(await nativePdfFallback(frame)) return; }
       if(!blob) blob = await buildPdfFromSnapshot(frameSnapshot(frame), filename);
+      else { try{ if(window.nbShowPrintDiag && window.nbRasterPdfOn && window.nbRasterPdfOn() && window.__nbDiag && window.__nbDiag.path) window.nbShowPrintDiag('PDF من صور الأوراق', window.nbPrintDiagText()); }catch(_){} }
       var saved = await pdfStoreBlob(blob, filename || pdfSafeName('طباعة'), destination);
       if(saved === 'saved') pdfToast('تم حفظ ملف PDF بنجاح.');
       else if(saved === false) pdfToast('تم إلغاء حفظ الملف.');
@@ -20676,7 +20688,9 @@ window.ABOUT_SUPPORT_PHONE = ABOUT_SUPPORT_PHONE;
   async function downloadPdfFromPrintFrame(frame, filename, destination){
     if(!frame || !frame.contentDocument) throw new Error('نافذة الطباعة غير جاهزة');
     var blob = await rasterBlobFor(frame, filename);   /* 1.99.129 */
+    if(!blob && nativePdfFallbackOk(frame)){ var nf = await nativePdfFallback(frame); if(nf) return 'native'; }
     if(!blob) blob = await buildPdfFromSnapshot(frameSnapshot(frame), filename);
+    else { try{ if(window.nbShowPrintDiag && window.nbRasterPdfOn && window.nbRasterPdfOn() && window.__nbDiag && window.__nbDiag.path) window.nbShowPrintDiag('PDF من صور الأوراق', window.nbPrintDiagText()); }catch(_){} }
     return await pdfStoreBlob(blob, filename || pdfSafeName('طباعة'), destination);
   }
   async function pdfFromSnapshotWithSave(snap, filename){
@@ -20842,13 +20856,15 @@ window.ABOUT_SUPPORT_PHONE = ABOUT_SUPPORT_PHONE;
     try{ snap = frameSnapshot(frame); }catch(e){}
     var info = snap ? pageInfoFor(frame, snap) : null;
     /* 1.99.131: أوراق السجلات على الأندرويد تُطبع من صور الأوراق نفسها (مطابقة للمعاينة) */
-    if(nativeHas('printPdf') && window.nbRasterSheetShotsFor && !PDF_BUSY){
+    if(window.nbRasterPrintOn && window.nbRasterPrintOn() && nativeHas('printPdf') && window.nbRasterSheetShotsFor && !PDF_BUSY){   /* 1.99.136: الطباعة نفسها تبقى بطابعة الجهاز (مثل 1.99.121) */
       try{
         PDF_BUSY = true; pdfToast('جاري تجهيز الملف للطباعة…');
+        try{ window.__nbDiag = {}; }catch(_){}
         var rs = await window.nbRasterSheetShotsFor(frame);
         if((!rs || !rs.shots || !rs.shots.length) && window.nbRasterAnyShotsFor) rs = await window.nbRasterAnyShotsFor(frame);   /* 1.99.132 */
         if(rs && rs.shots && rs.shots.length){
           var rb = await pdfFromShots(rs.shots, rs.w, rs.h, 'Daragat-print.pdf');
+          try{ if(window.nbShowPrintDiag) window.nbShowPrintDiag('طباعة من صور الأوراق (مفحوصة)', window.nbPrintDiagText()); }catch(_){}
           var o0 = nativeOutcome(await nativeInvoke('printPdf', await blobToBase64(rb), pdfSafeName((snap && snap.title) || 'طباعة')));
           pdfToast(''); if(o0 === 'ok' || o0 === 'cancel') return;
         }
@@ -20859,6 +20875,7 @@ window.ABOUT_SUPPORT_PHONE = ABOUT_SUPPORT_PHONE;
     // 1) native app printing (Android / Desktop wrappers)
     if(snap && nativeHas('printHtml')){
       try{
+        try{ if(window.nbShowPrintDiag) window.nbShowPrintDiag('طباعة الجهاز', 'dz='+(frame.contentDocument&&frame.contentDocument.querySelectorAll('.nb-dz').length)+'  '+(window.nbPrintDiagText?window.nbPrintDiagText():'')); }catch(_){}
         var o1 = nativeOutcome(await nativeInvoke('printHtml', snap.html, JSON.stringify(info)));
         if(o1 === 'ok' || o1 === 'cancel') return;
       }catch(e){ console.warn('DaragatNative.printHtml failed', e); }
@@ -25099,13 +25116,14 @@ function pdfCentralA4(doc){ // ملف PDF: نفس التصميم بالضبط ع
    عند الطباعة وفي الصور أصغر بمقدار كثافة الشاشة (DPR)، بينما تظهر صحيحة على الشاشة. لذلك تُحوَّل كل zoom في ورقة الطباعة
    إلى تحجيم transform بنفس المقاس الظاهر تماماً (حاوية بالحجم الظاهر والعنصر داخلها مصغّر بالنسبة نفسها) — الشكل لا يتغير. */
 window.nbDezoomOn=function(){ try{ if(localStorage.getItem('nbDezoom')==='0') return false; if(localStorage.getItem('nbDezoom')==='1') return true; }catch(e){} return /Android/i.test(navigator.userAgent||''); };
-window.nbDezoom=function(d){
-  if(!d||!d.body||d.__nbDZ) return 0; if(d.querySelector('#pages .page .card')||d.querySelector('.card table')) return 0;   /* بطاقات النتائج تبقى كما هي (مضبوطة) */
-  var win=d.defaultView, n=0;
+window.nbDezoom=function(d,opt){
+  opt=opt||{}; var undo=[], noop=function(){ return 0; };
+  if(!d||!d.body) return noop; if(d.querySelector('#pages .page .card')||d.querySelector('.card table')) return noop;   /* بطاقات النتائج تبقى كما هي (مضبوطة) */
+  var win=d.defaultView, n=0, maxH=opt.maxH||Infinity;
   function zOf(el){ var v=parseFloat(win.getComputedStyle(el).zoom); return (v>0&&isFinite(v))?v:1; }
   function sc(el){ var p=el.parentElement||d.documentElement, r=p.getBoundingClientRect().width; return (r>0&&p.offsetWidth>0)?p.offsetWidth/r:1; }   /* من بكسلات الشاشة إلى بكسلات الأب */
   function conv(el,z,vw,vx){
-    var cs=win.getComputedStyle(el), rtl=(cs.direction||'rtl')==='rtl';
+    var cs=win.getComputedStyle(el), rtl=(cs.direction||'rtl')==='rtl', st0=el.getAttribute('style');
     var w=Math.max(1,vw/z);
     el.style.setProperty('zoom','1','important');
     el.style.setProperty('box-sizing','border-box'); el.style.setProperty('width',w+'px','important'); el.style.setProperty('max-width','none','important');
@@ -25113,25 +25131,29 @@ window.nbDezoom=function(d){
     var h=el.offsetHeight;
     var wr=d.createElement('div'); wr.className='nb-dz';
     var brk=['page-break-before','page-break-after','break-before','break-after','page-break-inside','break-inside'].map(function(k){ var v=cs.getPropertyValue(k); return (v&&v!=='auto'&&v!=='normal')?k+':'+v+';':''; }).join('');
-    wr.setAttribute('style','display:block;position:relative;overflow:visible;padding:0;border:0;width:'+(w*z).toFixed(2)+'px;height:'+(h*z).toFixed(2)+'px;margin:'+(mt*z).toFixed(2)+'px '+(rtl?((vx?vx.r:0).toFixed(2)+'px '):'auto ')+(mb*z).toFixed(2)+'px '+(rtl?'auto':((vx?vx.l:0).toFixed(2)+'px'))+';'+brk);   /* vx: نفس الموضع الأفقي الظاهر */
+    wr.setAttribute('style','display:block;position:relative;overflow:visible;padding:0;border:0;width:'+(w*z).toFixed(2)+'px;height:'+(h*z).toFixed(2)+'px;margin:'+(mt*z).toFixed(2)+'px '+(rtl?((vx?vx.r:0).toFixed(2)+'px '):'auto ')+(mb*z).toFixed(2)+'px '+(rtl?'auto':((vx?vx.l:0).toFixed(2)+'px'))+';'+brk);
     el.parentNode.insertBefore(wr,el); wr.appendChild(el);
     el.style.setProperty('position','absolute','important'); el.style.setProperty('top','0'); el.style.setProperty(rtl?'right':'left','0'); el.style.setProperty('margin','0','important');
     el.style.setProperty('transform','scale('+z+')'); el.style.setProperty('transform-origin',rtl?'top right':'top left');
+    undo.push(function(){ try{ if(wr.parentNode){ wr.parentNode.insertBefore(el,wr); wr.remove(); } if(st0==null) el.removeAttribute('style'); else el.setAttribute('style',st0); }catch(e){} });
     n++;
   }
   try{
     var all=[].slice.call(d.body.querySelectorAll('*')).filter(function(el){ return !/^(SCRIPT|STYLE|TD|TH|TR|THEAD|TBODY|TFOOT|COL|COLGROUP|BR|SPAN|B|I|STRONG|SMALL|A)$/.test(el.tagName)&&zOf(el)!==1; });
-    /* من الأعمق إلى الأعلى، مع قياس الحجم الظاهر قبل أي تغيير */
     function vxOf(el,r,f){ var p=el.parentElement; if(!p) return null; var pr=p.getBoundingClientRect(), pc=win.getComputedStyle(p); return {l:Math.max(0,(r.left-pr.left)*f-(parseFloat(pc.borderLeftWidth)||0)-(parseFloat(pc.paddingLeft)||0)), r:Math.max(0,(pr.right-r.right)*f-(parseFloat(pc.borderRightWidth)||0)-(parseFloat(pc.paddingRight)||0))}; }
-    var info=all.map(function(el){ var r=el.getBoundingClientRect(), f=sc(el); return {el:el,z:zOf(el),vw:r.width*f,vx:vxOf(el,r,f)}; });
-    info.reverse().forEach(function(o){ if(o.vw>0) conv(o.el,o.z,o.vw,o.vx); });
-    var bz=zOf(d.body), hz=zOf(d.documentElement);
-    if(bz!==1||hz!==1){ var z=bz*hz, kids=[].filter.call(d.body.children,function(c){ return !/^(SCRIPT|STYLE|LINK|META)$/.test(c.tagName)&&win.getComputedStyle(c).display!=='none'; });
-      var vk=kids.map(function(c){ var r=c.getBoundingClientRect(), b=d.documentElement.getBoundingClientRect(), f=(b.width>0&&d.documentElement.offsetWidth>0)?d.documentElement.offsetWidth/b.width:1; var bs=win.getComputedStyle(d.body); return {el:c,vw:r.width*f,vx:{l:Math.max(0,(r.left-b.left)*f-(parseFloat(bs.marginLeft)||0)-(parseFloat(bs.paddingLeft)||0)), r:Math.max(0,(b.right-r.right)*f-(parseFloat(bs.marginRight)||0)-(parseFloat(bs.paddingRight)||0))}}; });
-      d.body.style.setProperty('zoom','1','important'); d.documentElement.style.setProperty('zoom','1','important');
-      vk.forEach(function(o){ if(o.vw>0) conv(o.el,z,o.vw,o.vx); }); }
+    /* من الأعمق إلى الأعلى، مع قياس الحجم الظاهر قبل أي تغيير. العنصر الأطول من ورقة لا يُحوَّل للطباعة (التحجيم لا يتوزع على الأوراق) */
+    var info=all.map(function(el){ var r=el.getBoundingClientRect(), f=sc(el); return {el:el,z:zOf(el),vw:r.width*f,vh:r.height*f,vx:vxOf(el,r,f)}; });
+    info.reverse().forEach(function(o){ if(o.vw>0&&o.vh<=maxH) conv(o.el,o.z,o.vw,o.vx); });
+    if(opt.body){ var bz=zOf(d.body), hz=zOf(d.documentElement);
+      if(bz!==1||hz!==1){ var z=bz*hz, kids=[].filter.call(d.body.children,function(c){ return !/^(SCRIPT|STYLE|LINK|META)$/.test(c.tagName)&&win.getComputedStyle(c).display!=='none'; });
+        var bs=win.getComputedStyle(d.body), vk=kids.map(function(c){ var r=c.getBoundingClientRect(), b=d.documentElement.getBoundingClientRect(), f=(b.width>0&&d.documentElement.offsetWidth>0)?d.documentElement.offsetWidth/b.width:1; return {el:c,vw:r.width*f,vx:{l:Math.max(0,(r.left-b.left)*f-(parseFloat(bs.marginLeft)||0)-(parseFloat(bs.paddingLeft)||0)), r:Math.max(0,(b.right-r.right)*f-(parseFloat(bs.marginRight)||0)-(parseFloat(bs.paddingRight)||0))}}; });
+        var bst=d.body.getAttribute('style'), hst=d.documentElement.getAttribute('style');
+        d.body.style.setProperty('zoom','1','important'); d.documentElement.style.setProperty('zoom','1','important');
+        undo.push(function(){ try{ if(bst==null) d.body.removeAttribute('style'); else d.body.setAttribute('style',bst); if(hst==null) d.documentElement.removeAttribute('style'); else d.documentElement.setAttribute('style',hst); }catch(e){} });
+        vk.forEach(function(o){ if(o.vw>0) conv(o.el,z,o.vw,o.vx); }); } }
   }catch(e){ try{ console.warn('nb dezoom',e); }catch(_){} }
-  d.__nbDZ=1; return n;
+  try{ window.__nbDezoomN=(window.__nbDezoomN||0)+n; }catch(e){}
+  return function(){ var k=undo.length; while(undo.length) undo.pop()(); return k; };
 };
 /* 1.99.132: على الأندرويد يُصوَّر الملف من الورقة نفسها، فيأخذ ضبط العرض نفسه الذي في المعاينة (لا تصغير خط الجداول الخاص بالمولّد السابق) */
 function rasterPdfDoc(doc){ try{ return !!(window.nbRasterSheetsOn&&window.nbRasterSheetsOn()&&window.nbRasterPdfOn&&window.nbRasterPdfOn()&&doc&&doc.body&&!doc.querySelector('.card')); }catch(e){ return false; } }
@@ -25392,14 +25414,14 @@ function sheetPagesFix(doc){
 function prep(frame,isPdf){
   try{ var d=frame&&(frame.contentDocument||(frame.contentWindow&&frame.contentWindow.document)); if(!d||!d.body) return;
     try{ if(window.nbZoomShim) window.nbZoomShim(d.defaultView); }catch(e){}
-    if(d.body.hasAttribute('data-nb-raw')){ glyphImages(d); fixBidi(d); try{ if(window.nbDezoomOn&&window.nbDezoomOn()) window.nbDezoom(d); }catch(_){} return; } /* 1.73: أوراق مصمَّمة بالكامل (واجهات السجلات والمخاطبات) لا تمر بتعديلات الجداول والأسماء */
+    if(d.body.hasAttribute('data-nb-raw')){ glyphImages(d); fixBidi(d); try{ if(window.nbDezoomOn&&window.nbDezoomOn()){ var ps1=pageSizeMm(d); window.nbDezoom(d,{maxH:mmToPx(ps1.h-2*ps1.m)*0.98}); } }catch(_){} return; } /* 1.73: أوراق مصمَّمة بالكامل (واجهات السجلات والمخاطبات) لا تمر بتعديلات الجداول والأسماء */
     if(window.nbStageWords) window.nbStageWords(d);
     if(window.nbEl56PrintFix) window.nbEl56PrintFix(d);
     if(window.nbBlankPrep) window.nbBlankPrep(d);
     if(window.nbArabic4Transform) window.nbArabic4Transform(d);
     widenNames(d); gradebookPrintTune(d); crSequence(d); var gen=isPdf||!realHtmlPrint(d); if(!gen) fitCentralRecord(d); else if(isPdf&&crA4Already(d)) fitCentralRecord(d); /* 1.99.122: معاينة الأندرويد حوّلت السجل الوسطي إلى A4 — ملف PDF يأخذ نفس التصغير فلا يُقص */ fitCards(d); fitNames(d); var ras=gen&&rasterPdfDoc(d); if(gen&&!ras) fitTablesByFont(d); glyphImages(d); fixBidi(d); if(window.nbVerticalHeaderImages) window.nbVerticalHeaderImages(d); sheetPagesFix(d); if(ras) fitWidth(d); else if(gen) paginateForPdf(d); else fitWidth(d);
     /* 1.99.135: الأندرويد — الورقة تُقاس بعرض محتوى الطباعة الحقيقي (الورقة ناقص الهوامش)، ثم يُعاد ضبط الجداول، ثم تُحوَّل zoom إلى تحجيم ثابت */
-    try{ if(window.nbDezoomOn&&window.nbDezoomOn()&&!d.querySelector('#pages .page .card')){ var ps0=pageSizeMm(d), fe=d.defaultView&&d.defaultView.frameElement; if(fe&&ps0&&ps0.w>50){ fe.style.width=Math.round(mmToPx(ps0.w-2*ps0.m))+'px'; void d.body.offsetHeight; if(!gen||ras) fitWidth(d); } window.nbDezoom(d); } }catch(_){}
+    try{ if(window.nbDezoomOn&&window.nbDezoomOn()&&!d.querySelector('#pages .page .card')){ var ps0=pageSizeMm(d), fe=d.defaultView&&d.defaultView.frameElement; if(fe&&ps0&&ps0.w>50){ fe.style.setProperty('width',Math.round(mmToPx(ps0.w-2*ps0.m))+'px','important'); fe.style.setProperty('max-width','none','important'); fe.style.setProperty('min-width','0','important'); void d.body.offsetHeight; if(!gen||ras) fitWidth(d); } window.__nbDezoomN=0; window.nbDezoom(d,{maxH:mmToPx(ps0.h-2*ps0.m)*0.98}); } }catch(_){}
   }catch(e){ try{console.warn('nb-fit',e);}catch(_){} }
 }
 /* المعاينة: نفس ضبط العرض المستخدم في الطباعة (بلا تحويل النصوص إلى صور)، حتى تظهر الورقة كما ستُطبع وتبقى قابلة للتعديل */
@@ -50317,6 +50339,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.136','8 كانون الأول 2026',[
+  ['🛡️','فحص الأوراق قبل الطباعة وPDF على الأندرويد','قبل إخراج أي سجل يفحص التطبيق صور الأوراق: مقياس المليمتر، وعرض الورقة، وظهور إطارها كاملاً من الحواف الأربع. إن لم تنجح الفحوص لا يُخرج ملفاً مخالفاً، بل يفتح طباعة الجهاز (ومنها حفظ بتنسيق PDF). ويظهر أسفل الشاشة سطر تشخيص صغير يبيّن الطريقة المستعملة (مؤقتاً).']
+ ]],
  ['1.99.135','8 كانون الأول 2026',[
   ['🖨️','طباعة وPDF السجلات على الأندرويد طبق المعاينة','عُرف سبب تصغير الجداول: محرك الأندرويد يرسم تصغير الجداول (zoom) أصغر عند الطباعة وصنع PDF. صار التطبيق يحوّله إلى تصغير ثابت بنفس الحجم الظاهر، ويقيس الورقة بعرض الطباعة الحقيقي، ثم يصنع ملف PDF بنفسه من صور الأوراق — للطباعة وللـ PDF.']
  ]],
@@ -56592,6 +56617,16 @@ function legacyZoom(){
 }
 /* 1.99.134: السجلات والقوائم تعود على الأندرويد لطريقة 1.99.121 (طباعة الجهاز نفسها، وPDF كما كان) — التصوير يبقى لبطاقات النتائج وباركودات المعلمين فقط.
    (تجريبياً فقط: localStorage nbRasterSheets=1) */
+window.nbRasterPrintOn=function(){ try{ if(localStorage.getItem('nbRasterPrint')==='0') return false; }catch(e){} return true; };   /* الطباعة = نفس ملف الـ PDF المفحوص، وإلا طابعة الجهاز */
+/* 1.99.136 (مؤقت للتشخيص): سطر صغير أسفل الشاشة يبيّن طريقة صنع الطباعة/PDF على الأندرويد — يُغلق باللمس */
+window.nbShowPrintDiag=function(title,txt){
+  try{ if(!(window.nbRasterPdfOn&&window.nbRasterPdfOn())) return; var el=document.getElementById('nbPrDiag'); if(el) el.remove();
+    el=document.createElement('div'); el.id='nbPrDiag'; el.setAttribute('dir','ltr');
+    el.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483647;background:rgba(20,24,33,.94);color:#e8eefc;font:12px/1.5 monospace;padding:8px 10px;border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.4);white-space:pre-wrap;word-break:break-all';
+    el.textContent='['+(window.__nbAppVersion||'')+'] '+title+'\n'+(txt||'');
+    el.onclick=function(){ el.remove(); }; document.body.appendChild(el); setTimeout(function(){ try{ el.remove(); }catch(e){} },25000);
+  }catch(e){}
+};
 window.nbRasterSheetsOn=function(){ try{ if(localStorage.getItem('nbRasterSheets')==='0') return false; }catch(e){} return true; };   /* 1.99.135: مفعّل من جديد مع تحويل zoom */
 window.nbRasterPdfOn=function(){ try{ if(localStorage.getItem('nbRasterPdf')==='0') return false; if(localStorage.getItem('nbRasterPdf')==='1') return true; }catch(e){} return isAndroid(); };
 var PX=25.4/96;
@@ -56624,13 +56659,22 @@ function shoot(d,pg,k,zf){
         var x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,cv.width,cv.height); x.drawImage(img,0,0,cv.width,cv.height);
         var src=cv.toDataURL('image/jpeg',0.9); if(src.length<5000) return rej(new Error('empty'));
         if(zf!==1) qrs.forEach(function(q){ q.x*=zf; q.y*=zf; q.w*=zf; q.h*=zf; });
-        res({src:src,qrs:qrs,wMm:W*PX,hMm:H*PX});
+        var edge=null; if(gen4){ try{ edge=edgeInk(x,cv.width,cv.height); }catch(_){} }   /* 1.99.136: فحص الصورة قبل اعتمادها */
+        res({src:src,qrs:qrs,wMm:W*PX,hMm:H*PX,edge:edge,W:W,H:H});
       }catch(e){ rej(e); }
     };
     img.onerror=function(){ rej(new Error('svg-load')); };
     img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
     void win;
   });
+}
+/* 1.99.136: نسبة الصفوف التي فيها حبر عند كل حافة من حواف الصورة (إطار الورقة) */
+function edgeInk(x,w,h){
+  var bw=Math.max(3,Math.round(w*0.025)), bh=Math.max(3,Math.round(h*0.02));
+  function band(sx,sy,bw2,bh2,vertical){ var dt=x.getImageData(sx,sy,bw2,bh2).data, n=vertical?bh2:bw2, step=Math.max(1,Math.floor(n/120)), hit=0, tot=0;
+    for(var a=0;a<n;a+=step){ tot++; var ink=false; var m=vertical?bw2:bh2; for(var b=0;b<m&&!ink;b++){ var px=vertical?(a*bw2+b):(b*bw2+a), o=px*4; if(dt[o]+dt[o+1]+dt[o+2]<600) ink=true; } if(ink) hit++; }
+    return tot?hit/tot:0; }
+  return {l:band(0,0,bw,h,true), r:band(w-bw,0,bw,h,true), t:band(0,0,w,bh,false), b:band(0,h-bh,w,bh,false)};
 }
 function rasterHtml(title,shots){
   var snap=function(v){ return [148,210,297,420].reduce(function(a,c){ return Math.abs(v-c)<2.5?c:a; },v); }, w=snap(shots[0].wMm), h=snap(shots[0].hMm);
@@ -56669,6 +56713,22 @@ function sheetPagesOf(d){ return [].filter.call(d.querySelectorAll('main.exam-li
 function pageRuleOf(d){ var css=[].map.call(d.querySelectorAll('style'),function(x){ return x.disabled?'':x.textContent; }).join('\n'), m, last='', re=/@page\s*\{([^}]*)\}/g; while((m=re.exec(css))) last=m[1]; return last; }
 function mmVals(t){ var a=String(t||'').trim().split(/\s+/).map(function(v){ var n=parseFloat(v); if(!isFinite(n)) return 0; if(/cm$/i.test(v)) return n*10; if(/in$/i.test(v)) return n*25.4; if(/px$/i.test(v)) return n*PX; if(/mm$/i.test(v)||n===0) return n; return 0; });
   if(!a.length) a=[0]; if(a.length===1) a=[a[0],a[0],a[0],a[0]]; else if(a.length===2) a=[a[0],a[1],a[0],a[1]]; else if(a.length===3) a=[a[0],a[1],a[2],a[1]]; return a.slice(0,4); }
+/* 1.99.136: سجل تشخيص لكل طباعة/PDF على الأندرويد + فحوص قبل اعتماد صور الأوراق */
+window.__nbDiag={};
+function diag(k,v){ try{ window.__nbDiag[k]=v; }catch(e){} }
+function mmPxOf(d){ try{ var t=d.createElement('div'); t.style.cssText='position:absolute;left:0;top:0;width:100mm;height:1px;visibility:hidden'; d.body.appendChild(t); var v=t.offsetWidth/100; t.remove(); return v; }catch(e){ return 0; } }
+function checkDoc(d,frame){
+  var mp=mmPxOf(d), dz='', hz='';
+  try{ hz=d.defaultView.getComputedStyle(d.documentElement).zoom; dz=d.defaultView.getComputedStyle(d.body).zoom; }catch(e){}
+  diag('dpr',window.devicePixelRatio); diag('mm',+mp.toFixed(3)); diag('zoom',hz+'/'+dz); diag('frame',(frame&&frame.style.width)+'|'+(d.documentElement.clientWidth));
+  if(!(Math.abs(mp-96/25.4)<0.12)) throw new Error('mm:'+mp.toFixed(2));
+}
+function checkShot(sh,pg){
+  var cs=pg.ownerDocument.defaultView.getComputedStyle(pg), bl=parseFloat(cs.borderLeftWidth)||0, br=parseFloat(cs.borderRightWidth)||0, bt=parseFloat(cs.borderTopWidth)||0;
+  diag('shot',Math.round(sh.W)+'x'+Math.round(sh.H)+(sh.edge?(' e'+[sh.edge.l,sh.edge.r,sh.edge.t].map(function(v){ return v.toFixed(2); }).join(',')):''));
+  if(sh.edge&&bl>0.5&&br>0.5&&bt>0.5&&(sh.edge.l<0.5||sh.edge.r<0.5||sh.edge.t<0.3)) throw new Error('edge');
+}
+window.nbPrintDiagText=function(){ try{ var o=window.__nbDiag||{}; return Object.keys(o).map(function(k){ return k+'='+o[k]; }).join('  '); }catch(e){ return ''; } };
 window.nbRasterSheetShotsFor=function(frame){
   var d=null; try{ d=frame&&(frame.contentDocument||(frame.contentWindow&&frame.contentWindow.document)); }catch(e){}
   if(!window.nbRasterSheetsOn()||!window.nbRasterPdfOn()||!d||!d.body||d.body.hasAttribute('data-nb-raw')||d.querySelector('#pages .page .card')) return Promise.resolve(null);
@@ -56678,12 +56738,14 @@ window.nbRasterSheetShotsFor=function(frame){
   if(/A5/i.test(sz)){ W=L?210:148; H=L?148:210; } else if(/A3/i.test(sz)){ W=L?420:297; H=L?297:420; } else if(nums&&nums.length>=2){ W=parseFloat(nums[0]); H=parseFloat(nums[1]); }
   var mar=mmVals((/margin\s*:\s*([^;]+)/i.exec(rule)||[])[1]||'0'), mt=mar[0], mr=mar[1], mb=mar[2], ml=mar[3];
   var k=pages.length>20?1.6:2, out=[];
-  return window.nbFoProbe(k).then(function(adj){ if(adj===null) throw new Error('fo-engine');
-    return pages.reduce(function(p,pg){ return p.then(function(){ return shoot(d,pg,k,1).then(function(r){ out.push(r); }); }); },Promise.resolve()); }).then(function(){
+  window.__nbDiag={path:'sheet'};
+  var undoDz=function(){};
+  return Promise.resolve().then(function(){ try{ if(window.nbDezoomOn&&window.nbDezoomOn()&&window.nbDezoom){ window.__nbDezoomN=0; undoDz=window.nbDezoom(d,{}); diag('dz',window.__nbDezoomN); } }catch(_){} checkDoc(d,frame); var expW=(W-ml-mr)/PX; diag('page',Math.round(pages[0].offsetWidth)+'/'+Math.round(expW)); if(pages[0].offsetWidth>expW*1.03+4||pages[0].offsetWidth<expW*0.6) throw new Error('w:'+Math.round(pages[0].offsetWidth)); return window.nbFoProbe(k); }).then(function(adj){ if(adj===null) throw new Error('fo-engine'); diag('fo',adj?'comp':'ok');
+    return pages.reduce(function(p,pg){ return p.then(function(){ return shoot(d,pg,k,1).then(function(r){ checkShot(r,pg); out.push(r); }); }); },Promise.resolve()); }).then(function(){
     out.forEach(function(sh){ var aw=Math.max(10,W-ml-mr), ah=Math.max(10,H-mt-mb), f=Math.min(1,aw/sh.wMm,ah/sh.hMm), w=sh.wMm*f, h=sh.hMm*f;
       sh.place={x:W-mr-w, y:mt, w:w, h:h, f:f}; });
     return {shots:out,w:W,h:H}; },
-    function(e){ try{ console.warn('nb sheet raster → vector PDF',e); }catch(_){} return null; });
+    function(e){ try{ undoDz(); }catch(_){} diag('fail',String(e&&e.message||e)); try{ console.warn('nb sheet raster → fallback',e); }catch(_){} return null; });
 };
 /* 1.99.132: باقي الأوراق (كل ما يُطبع في التطبيق) على الأندرويد = صور الأوراق كما تُعرض، بقياس الورقة وهوامشها.
    أوراق مستقلة (صفحة لكل عنصر) تُصوَّر كما هي، والمحتوى المتدفق (جداول طويلة) يُقسَّم على الأوراق عند حدود الصفوف كما في المولّد السابق. */
@@ -56777,10 +56839,12 @@ window.nbRasterAnyShotsFor=function(frame){
   if(d.querySelector('#pages .page .card')||sheetPagesOf(d).length) return Promise.resolve(null);   /* لها مسارها الخاص */
   var T0=targetsOf(d); if(!T0.length) return Promise.resolve(null);
   var B=pageBoxOf(d,T0[0]), iw=(B.W-B.ml-B.mr)/PX, ih=(B.H-B.mt-B.mb)/PX; if(iw<100||ih<100) return Promise.resolve(null);
-  var ow=frame.style.width, oh=frame.style.height, k=2, restore=function(){ try{ frame.style.width=ow; frame.style.height=oh; }catch(e){} };
-  frame.style.width=Math.round(iw)+'px'; frame.style.height=Math.round(ih)+'px';
-  return wait(120).then(function(){ return window.nbFoProbe(k); }).then(function(adj){
-    if(adj===null) throw new Error('fo-engine');
+  var ow=frame.style.width, oh=frame.style.height, k=2, restore=function(){ try{ frame.style.removeProperty('max-width'); frame.style.removeProperty('min-width'); frame.style.width=ow; frame.style.height=oh; }catch(e){} };
+  frame.style.setProperty('width',Math.round(iw)+'px','important'); frame.style.setProperty('max-width','none','important'); frame.style.setProperty('min-width','0','important'); frame.style.height=Math.round(ih)+'px';
+  window.__nbDiag={path:'any'};
+  var undoDz=function(){};
+  return wait(120).then(function(){ try{ if(window.nbDezoomOn&&window.nbDezoomOn()&&window.nbDezoom){ window.__nbDezoomN=0; undoDz=window.nbDezoom(d,{}); diag('dz',window.__nbDezoomN); } }catch(_){} checkDoc(d,frame); return window.nbFoProbe(k); }).then(function(adj){
+    if(adj===null) throw new Error('fo-engine'); diag('fo',adj?'comp':'ok');
     var T=targetsOf(d), z=zoomOf(d), hr=d.documentElement.getBoundingClientRect(), out=[];
     var zfOf=function(t){ var w=t.getBoundingClientRect().width*z, f=t.offsetWidth>0?w/t.offsetWidth:1; return (f>0.2&&f<5&&Math.abs(f-1)>0.01)?f:1; };
     var pageMode=T.length&&T[0]!==d.body&&T.every(function(t){ var f=zfOf(t); return t.offsetWidth*f<=iw+4&&t.offsetHeight*f<=ih+4; });
@@ -56788,7 +56852,7 @@ window.nbRasterAnyShotsFor=function(frame){
     if(!pageMode&&T.length&&T[0]!==d.body){ var iw2=(B.H-B.ml-B.mr)/PX, ih2=(B.W-B.mt-B.mb)/PX;
       if(T.every(function(t){ var f=zfOf(t); return t.offsetWidth*f<=iw2+4&&t.offsetHeight*f<=ih2+4&&t.offsetWidth*f>iw+4; })){ var sw=B.W; B.W=B.H; B.H=sw; pageMode=true; } }
     if(pageMode){
-      return T.reduce(function(p,t){ return p.then(function(){ return shoot(d,t,k,zfOf(t)).then(function(r){ var rr=t.getBoundingClientRect(), x=Math.max(0,(rr.left-hr.left)*z)*PX, y=(T.length===1?Math.max(0,(rr.top-hr.top)*z):Math.max(0,(parseFloat(d.defaultView.getComputedStyle(t).marginTop)||0)*zfOf(t)))*PX;
+      return T.reduce(function(p,t){ return p.then(function(){ return shoot(d,t,k,zfOf(t)).then(function(r){ checkShot(r,t); var rr=t.getBoundingClientRect(), x=Math.max(0,(rr.left-hr.left)*z)*PX, y=(T.length===1?Math.max(0,(rr.top-hr.top)*z):Math.max(0,(parseFloat(d.defaultView.getComputedStyle(t).marginTop)||0)*zfOf(t)))*PX;
         r.place={x:B.ml+x, y:B.mt+y, w:r.wMm, h:r.hMm, f:1}; out.push(r); }); }); },Promise.resolve()).then(function(){ return out; });
     }
     /* محتوى متدفق: عرضه بعرض الورقة ثم تقسيمه عند حدود الصفوف والعناصر */
@@ -56799,7 +56863,7 @@ window.nbRasterAnyShotsFor=function(frame){
     var P1=ih*0.98, sl=slicesOf(Hb,P1,br,Math.max(P1*0.5,P1-thM)).filter(function(s){ return s[1]-s[0]>4; }); if(sl.length>60) throw new Error('too-long');
     return sl.reduce(function(p,s){ return p.then(function(){ return shootFlow(d,s[0],s[1],Math.round(iw),ih,k).then(function(r){ r.place={x:B.ml, y:B.mt, w:r.wMm, h:r.hMm, f:1}; out.push(r); }); }); },Promise.resolve()).then(function(){ return out; });
   }).then(function(shots){ restore(); return (shots&&shots.length)?{shots:shots,w:B.W,h:B.H}:null; },
-    function(e){ restore(); try{ console.warn('nb any raster → vector PDF',e); }catch(_){} return null; });
+    function(e){ try{ undoDz(); }catch(_){} restore(); diag('fail',String(e&&e.message||e)); try{ console.warn('nb any raster → fallback',e); }catch(_){} return null; });
 };
 window.nbRasterFrameFor=function(frame){
   var d=null; try{ d=frame&&(frame.contentDocument||(frame.contentWindow&&frame.contentWindow.document)); }catch(e){}
