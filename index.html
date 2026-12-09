@@ -18903,7 +18903,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.146";
+  const APP_VERSION = "1.99.147";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -50493,6 +50493,10 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.147','9 كانون الأول 2026',[
+  ['✨','زر المساعد في الهاتف','الزر العائم يبقى واضحاً وقابلاً للضغط دائماً، ويخفّ فقط لحظة تمرير الصفحة.'],
+  ['🎤','تشخيص المايك','عند تعذّر الصوت يظهر سطر تشخيص يساعد على معرفة السبب.']
+ ]],
  ['1.99.146','9 كانون الأول 2026',[
   ['🎤','المايك أوضح','إذا لم يصل صوت من التطبيق خلال ثوانٍ يتوقف الاستماع ويظهر السبب وطريقة بديلة بدل «أستمع…» بلا نهاية، وفي ويندوز شرح للكتابة الصوتية بالعربي.']
  ]],
@@ -59233,6 +59237,10 @@ function micFallback(inp,why){ var ua=navigator.userAgent||'', and=/Android/i.te
   micHint((why?why+'<br>':'')+(and||ios?'🎤 اضغط زر <b>المايك في لوحة المفاتيح</b> وتحدّث — يُكتب كلامك هنا مباشرة.':(win?'🎤 اضغط <b>⊞ Win + H</b> وتحدّث — يكتب ويندوز كلامك هنا.<br>للعربي: حوّل لغة لوحة المفاتيح إلى العربية أولاً (<b>Alt + Shift</b> أو <b>⊞ Win + مسافة</b>) ثم Win + H، فالكتابة الصوتية في ويندوز تتبع لغة لوحة المفاتيح. إذا ظهر «اللغة غير مدعومة» فالعربية غير متاحة للكتابة الصوتية في نسخة ويندوز هذه — اكتب سؤالك بدلاً من ذلك.':'🎤 استعمل الإملاء الصوتي في جهازك وتحدّث — يُكتب كلامك هنا.'))); }
 /* بالصوت: «افتح …» يفتح مباشرة أول نتيجة */
 function autoGo(q){ if(!OV||!/^(افتح|افتحلي|اذهب|روح|ودني|خذني|انتقل|شغل)( |$)/.test(norm(q))) return; setTimeout(function(){ if(!OV) return; var cp=OV.querySelector('.cd .ca button.p'); if(cp){ cp.click(); return; } if(LIST[0]) LIST[0](); },350); }
+/* سطر تشخيص صغير: دوال جسر التطبيق، وعدد الردود التي وصلت */
+function diag(){ var N=window.DaragatNative, m=[]; try{ for(var k in N){ if(/speech|voice|mic|record/i.test(k)) m.push(k); } }catch(e){}
+  return '<br><small style="opacity:.85">🔧 تشخيص للمطوّر: الجسر = '+(N?'موجود':'غير موجود')+' · دوال الصوت = '+(m.length?esc(m.join('، ')):'—')+' · ردود التطبيق = '+ar(window.__nbSpN||0)+' · '+esc((navigator.userAgent.match(/Android [\d.]+/)||[''])[0])+'</small>'+(N&&typeof N.speechTest==='function'?' <button type="button" data-q-test style="border:0;border-radius:99px;padding:3px 10px;font-weight:800;cursor:pointer">🧪 اختبار الربط</button>':''); }
+document.addEventListener('click',function(e){ if(e.target&&e.target.closest&&e.target.closest('[data-q-test]')){ try{ window.DaragatNative.speechTest(); }catch(x){ micHint('❌ '+esc(String(x&&x.message||x))); } } },true);
 function micToggle(inp,btn){
   if(REC){ micStop(); micHint(''); return; }
   var N=window.DaragatNative; if(N&&typeof N.startSpeech==='function'){
@@ -59240,9 +59248,10 @@ function micToggle(inp,btn){
     var avail=true; try{ if(typeof N.speechAvailable==='function') avail=String(N.speechAvailable())!=='false'; }catch(e){}
     if(!avail){ micFallback(inp,'⚠️ هذا الجهاز لا يحتوي خدمة التعرّف على الكلام.'); return; }
     if(btn.classList.contains('on')){ clearTimeout(window.__nbWd); try{ N.stopSpeech&&N.stopSpeech(); }catch(e){} btn.classList.remove('on'); micHint(''); return; }
-    var alive=function(){ clearTimeout(window.__nbWd); }, arm=function(ms){ clearTimeout(window.__nbWd); window.__nbWd=setTimeout(function(){ if(!OV) return; btn.classList.remove('on'); try{ N.stopSpeech&&N.stopSpeech(); }catch(e){} micFallback(inp,'⚠️ لم يصل أي صوت من التطبيق — غالباً لا توجد في هذا الجهاز خدمة التعرّف على الكلام (مثل أجهزة هواوي بدون خدمات Google)، أو لم يُسمح بالمايكروفون.'); },ms); };
-    window.nbSpeechResult=function(t,fin){ if(!OV) return; inp.value=String(t||''); render(inp.value); if(fin===false||fin==='false'){ arm(8000); return; } alive(); btn.classList.remove('on'); micHint(''); remember(inp.value); autoGo(inp.value); };
-    window.nbSpeechPartial=function(t){ window.nbSpeechResult(t,false); }; window.onSpeechResult=window.nbSpeechResult;
+    var alive=function(){ clearTimeout(window.__nbWd); }, arm=function(ms){ clearTimeout(window.__nbWd); window.__nbWd=setTimeout(function(){ if(!OV) return; btn.classList.remove('on'); try{ N.stopSpeech&&N.stopSpeech(); }catch(e){} micFallback(inp,'⚠️ لم يصل أي كلام من التطبيق خلال ثوانٍ.'+diag()); },ms); };
+    window.__nbSpN=0;
+    window.nbSpeechResult=function(t,fin){ window.__nbSpN=(window.__nbSpN||0)+1; if(t&&typeof t==='object'){ fin=t.final!=null?t.final:(t.isFinal!=null?t.isFinal:fin); t=t.text||t.result||t.transcript||''; } if(!OV) return; inp.value=String(t||''); render(inp.value); if(fin===false||fin==='false'){ arm(8000); return; } alive(); btn.classList.remove('on'); micHint(''); remember(inp.value); autoGo(inp.value); };
+    window.nbSpeechPartial=window.onSpeechPartial=window.onPartialResult=function(t){ window.nbSpeechResult(t,false); }; window.onSpeechResult=window.nbOnSpeech=window.speechResult=window.onVoiceResult=window.handleSpeechResult=window.onSpeechText=window.nbSpeechResult;
     window.nbSpeechError=window.onSpeechError=function(m){ alive(); btn.classList.remove('on'); micFallback(inp,'⚠️ '+esc(String(m||'تعذّر التعرّف على الصوت'))); };
     btn.classList.add('on'); micHint('🎙️ أستمع… تحدّث الآن'); try{ N.startSpeech('ar-IQ'); arm(10000); return; }catch(e){ alive(); btn.classList.remove('on'); } }
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition, ua=navigator.userAgent||'';
@@ -59362,7 +59371,7 @@ function tick(){
       FAB.addEventListener('click',function(e){ e.stopPropagation(); window.nbOpenAssistant(); });
       document.body.appendChild(FAB); }
     var hide=shouldHide(); if(FAB.hidden!==hide) FAB.hidden=hide;
-    if(!hide) dimCheck();
+    if(!hide&&!SCROLLING&&FAB.classList.contains('dim')) FAB.classList.remove('dim');
     if(!hide) paint();
   }catch(e){}
 }
@@ -59371,7 +59380,8 @@ function dimCheck(){ if(!FAB||FAB.hidden) return; var r=FAB.getBoundingClientRec
   var pe=FAB.style.pointerEvents; FAB.style.pointerEvents='none';
   for(var i=0;i<pts.length&&!hit;i++){ var el=document.elementFromPoint(pts[i][0],pts[i][1]); if(el&&el!==FAB&&!FAB.contains(el)&&el.closest&&el.closest('button,input,select,textarea,.material-btn')&&!el.closest('.dash-card,.stat-card,[class*="card"]:not(button)')) hit=true; }
   FAB.style.pointerEvents=pe; FAB.classList.toggle('dim',hit); }
-var dq=0; window.addEventListener('scroll',function(){ clearTimeout(dq); dq=setTimeout(function(){ try{ dimCheck(); }catch(e){} },90); },true);
+/* يُخفَّف الزر فقط أثناء تمرير الصفحة فوق زر آخر، ويعود كاملاً وقابلاً للضغط بعد توقف التمرير */
+var dq=0, SCROLLING=false; window.addEventListener('scroll',function(){ SCROLLING=true; try{ dimCheck(); }catch(e){} clearTimeout(dq); dq=setTimeout(function(){ SCROLLING=false; if(FAB) FAB.classList.remove('dim'); },900); },true);
 var tq=0; function soon(){ clearTimeout(tq); tq=setTimeout(tick,120); }
 window.nbAssistantFabRefresh=function(){ lastBg=''; tick(); };
 document.addEventListener('keydown',function(e){ if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='k'||e.key==='K'||e.key==='ك')){ if(!allowed()) return; e.preventDefault(); if(OV) close(); else window.nbOpenAssistant(); } });
