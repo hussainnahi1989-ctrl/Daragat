@@ -18903,7 +18903,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.147";
+  const APP_VERSION = "1.99.148";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -50493,6 +50493,10 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.148','9 كانون الأول 2026',[
+  ['🎨','وضوح الجداول في كل الثيمات','إصلاح ظهور خلايا داكنة غير مقروءة (التسلسل والقيد والاسم) في القائمة الموحدة وجداول الشاشة المثبّتة الأعمدة مع بعض الثيمات.'],
+  ['🎤','المايك مع نافذة Google','ينتظر البرنامج الرجوع من نافذة Google الصوتية دون أن يلغي الاستماع.']
+ ]],
  ['1.99.147','9 كانون الأول 2026',[
   ['✨','زر المساعد في الهاتف','الزر العائم يبقى واضحاً وقابلاً للضغط دائماً، ويخفّ فقط لحظة تمرير الصفحة.'],
   ['🎤','تشخيص المايك','عند تعذّر الصوت يظهر سطر تشخيص يساعد على معرفة السبب.']
@@ -55085,7 +55089,8 @@ var CX=null;
 function solidBg(el){
   try{
     var stack=[], e=el;
-    while(e&&e.nodeType===1){ var c=getComputedStyle(e).backgroundColor; if(c&&c!=='transparent'&&!/^rgba\([^)]*,\s*0\)$/.test(c)) stack.push(c); e=e.parentElement; }
+    /* 1.99.148: نتوقف عند أول طبقة لها صورة/تدرّج خلفية — لونها الأساسي المخفي (قد يكون داكناً في بعض الثيمات) لا يظهر فعلاً على الشاشة */
+    while(e&&e.nodeType===1){ var cs0=getComputedStyle(e), c=cs0.backgroundColor; if(e!==el&&cs0.backgroundImage&&cs0.backgroundImage!=='none') break; if(c&&c!=='transparent'&&!/^rgba\([^)]*,\s*0\)$/.test(c)){ stack.push(c); if(!/^rgba\(/.test(c)) break; } e=e.parentElement; }
     if(!CX){ var cv=document.createElement('canvas'); cv.width=cv.height=1; CX=cv.getContext('2d',{willReadFrequently:true}); }
     var night=/night|dark/.test(document.documentElement.getAttribute('data-ui-skin')||'')||(document.body&&document.body.classList.contains('theme-dark'));
     CX.globalCompositeOperation='source-over'; CX.clearRect(0,0,1,1); CX.fillStyle=night?'#1b2430':'#ffffff'; CX.fillRect(0,0,1,1);
@@ -59253,7 +59258,9 @@ function micToggle(inp,btn){
     window.nbSpeechResult=function(t,fin){ window.__nbSpN=(window.__nbSpN||0)+1; if(t&&typeof t==='object'){ fin=t.final!=null?t.final:(t.isFinal!=null?t.isFinal:fin); t=t.text||t.result||t.transcript||''; } if(!OV) return; inp.value=String(t||''); render(inp.value); if(fin===false||fin==='false'){ arm(8000); return; } alive(); btn.classList.remove('on'); micHint(''); remember(inp.value); autoGo(inp.value); };
     window.nbSpeechPartial=window.onSpeechPartial=window.onPartialResult=function(t){ window.nbSpeechResult(t,false); }; window.onSpeechResult=window.nbOnSpeech=window.speechResult=window.onVoiceResult=window.handleSpeechResult=window.onSpeechText=window.nbSpeechResult;
     window.nbSpeechError=window.onSpeechError=function(m){ alive(); btn.classList.remove('on'); micFallback(inp,'⚠️ '+esc(String(m||'تعذّر التعرّف على الصوت'))); };
-    btn.classList.add('on'); micHint('🎙️ أستمع… تحدّث الآن'); try{ N.startSpeech('ar-IQ'); arm(10000); return; }catch(e){ alive(); btn.classList.remove('on'); } }
+    /* نافذة Google الصوتية تُخفي الصفحة مؤقتاً: نوقف المؤقّت أثناء ذلك ونعيده عند الرجوع */
+    var vis=function(){ if(!btn.classList.contains('on')){ document.removeEventListener('visibilitychange',vis); return; } if(document.hidden) clearTimeout(window.__nbWd); else arm(8000); }; document.addEventListener('visibilitychange',vis);
+    btn.classList.add('on'); micHint('🎙️ أستمع… تحدّث الآن'); try{ N.startSpeech('ar-IQ'); arm(20000); return; }catch(e){ alive(); btn.classList.remove('on'); } }
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition, ua=navigator.userAgent||'';
   if(!SR||/Electron/i.test(ua)||(/; wv\)/.test(ua))){ micFallback(inp,''); return; }
   try{ var r=new SR(); REC=r; r.lang='ar-IQ'; r.interimResults=true; r.continuous=false; r.maxAlternatives=1;
