@@ -18903,7 +18903,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.152";
+  const APP_VERSION = "1.99.153";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -50493,6 +50493,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.153','10 كانون الأول 2026',[
+  ['🎤','المايك: قراءة الحالة مباشرة من التطبيق','يقرأ البرنامج حالة الاستماع من تطبيق الأندرويد مباشرة.']
+ ]],
  ['1.99.152','10 كانون الأول 2026',[
   ['🎤','المايك يعمل مع تطبيق الأندرويد','البرنامج صار ينتظر ردود التطبيق غير المتزامنة (Promise) فيصل الكلام إلى خانة المساعد.']
  ]],
@@ -59275,7 +59278,7 @@ function micToggle(inp,btn){
     btn.classList.add('on'); micHint('🎙️ أستمع… تحدّث الآن'); window.__nbSpRaw=null; window.__nbSpState=''; window.__nbSpErr=''; try{
       /* الجسر في هذا التطبيق يُرجع وعداً (Promise): ننتظر قيمته قبل قراءتها */
       var when=function(x,ok){ if(x&&typeof x.then==='function'){ x.then(ok,function(e){ window.nbSpeechError(String(e&&(e.message||e)||'خطأ في التطبيق')); }); } else ok(x); };
-      var asObj=function(v){ if(v==null) return null; if(typeof v==='object') return v; var t=String(v).trim(); if(!t||t==='undefined'||t==='null') return null; if(t.charAt(0)==='{'){ try{ return JSON.parse(t); }catch(e){ return {state:'error',error:'رد غير مفهوم: '+t.slice(0,80)}; } } return {state:'final',text:t}; };
+      var asObj=function(v){ if(v==null) return null; if(typeof v==='object') return v; var t=String(v).trim(); if(!t||t==='undefined'||t==='null'||t==='ok'||t==='cancel'||t==='true') return null; if(t==='error'||t==='false') return {state:'error',error:'رفض التطبيق طلب الاستماع'}; if(t.charAt(0)==='{'){ try{ return JSON.parse(t); }catch(e){ return {state:'error',error:'رد غير مفهوم: '+t.slice(0,80)}; } } return {state:'final',text:t}; };
       var lastT='', handle=function(r){ if(!r||!OV||!btn.classList.contains('on')) return false; window.__nbSpState=r.state||'(فارغة)';
         var tx=r.text||r.result||r.transcript||'';
         if(r.state==='final'||r.state==='done'||r.state==='result'){ clearInterval(window.__nbPoll); window.nbSpeechResult(tx,true); return true; }
@@ -59284,9 +59287,11 @@ function micToggle(inp,btn){
       when(N.startSpeech('ar-IQ'),function(v){ window.__nbSpErr=v==null?'':('startSpeech ← '+(typeof v==='object'?JSON.stringify(v):String(v)).slice(0,100)); var o=asObj(v); if(o&&(o.state==='final'||o.state==='error')) handle(o); });
       arm(20000);
       /* طريقة السحب: يسأل البرنامج التطبيقَ كل ٣٠٠ ملي ثانية عن حالة الاستماع */
-      if(typeof N.speechPoll==='function'){ clearInterval(window.__nbPoll); var busy=false;
+      /* في تطبيق الأندرويد: speechPoll متزامنة على window.AndroidDaragat مباشرة (الوسيط DaragatNative لا يدعمها) */
+      var AD=window.AndroidDaragat, pollFn=(AD&&typeof AD.speechPoll==='function')?function(){ return AD.speechPoll(); }:(typeof N.speechPoll==='function'?function(){ return N.speechPoll(); }:null);
+      if(pollFn){ clearInterval(window.__nbPoll); var busy=false;
         window.__nbPoll=setInterval(function(){ if(!OV||!btn.classList.contains('on')){ clearInterval(window.__nbPoll); return; } if(busy) return; busy=true;
-          var raw; try{ raw=N.speechPoll(); }catch(e){ busy=false; window.__nbSpRaw='⟵ '+String(e&&e.message||e); return; }
+          var raw; try{ raw=pollFn(); }catch(e){ busy=false; window.__nbSpRaw='⟵ '+String(e&&e.message||e); return; }
           when(raw,function(v){ busy=false; window.__nbSpRaw=typeof v==='object'?JSON.stringify(v):String(v); var o=null; try{ o=typeof v==='object'?v:JSON.parse(String(v||'{}')); }catch(e){ window.__nbSpRaw+=' ⟵ '+String(e.message||e); } handle(o); }); },300); }
       return; }catch(e){ alive(); btn.classList.remove('on'); } }
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition, ua=navigator.userAgent||'';
