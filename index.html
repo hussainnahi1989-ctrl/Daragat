@@ -18903,7 +18903,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.153";
+  const APP_VERSION = "1.99.154";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -50493,6 +50493,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.154','10 كانون الأول 2026',[
+  ['🎤','اضغط مطوّلاً وتحدّث','ضغطة مطوّلة على زر المساعد الذكي العائم تفتحه وتبدأ الاستماع فوراً، والنقرة العادية تفتحه للكتابة.']
+ ]],
  ['1.99.153','10 كانون الأول 2026',[
   ['🎤','المايك: قراءة الحالة مباشرة من التطبيق','يقرأ البرنامج حالة الاستماع من تطبيق الأندرويد مباشرة.']
  ]],
@@ -59335,7 +59338,7 @@ var FCSS='#nbAiFab{position:fixed;left:calc(22px + env(safe-area-inset-left));bo
  '#nbAiFab:hover{transform:scale(1.07)}#nbAiFab:active{transform:scale(.94)}'+
  '#nbAiFab .s{filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));animation:nbAiTw 3.2s ease-in-out infinite}'+
  '#nbAiFab::after{content:"";position:absolute;inset:-3px;border-radius:50%;border:2px solid var(--nbai-ring,rgba(255,255,255,.55));animation:nbAiPulse 2.8s ease-out infinite;pointer-events:none}'+
- '#nbAiFab[hidden]{display:none!important}#nbAiFab.dim{opacity:.28;transform:scale(.82);pointer-events:none}'+
+ '#nbAiFab[hidden]{display:none!important}#nbAiFab.dim{opacity:.28;transform:scale(.82);pointer-events:none}#nbAiFab{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#nbAiFab.lp{transform:scale(1.12);box-shadow:0 0 0 10px rgba(229,57,53,.25),0 10px 26px rgba(0,0,0,.28)}'+
  '@keyframes nbAiPulse{0%{transform:scale(1);opacity:.9}70%{transform:scale(1.35);opacity:0}100%{opacity:0}}'+
  '@keyframes nbAiTw{0%,100%{transform:rotate(0) scale(1)}50%{transform:rotate(-12deg) scale(1.08)}}'+
  '@media (prefers-reduced-motion:reduce){#nbAiFab .s,#nbAiFab::after{animation:none}}'+
@@ -59406,9 +59409,17 @@ function tick(){
   try{
     var o=document.getElementById('btnNbAi'); if(o) o.remove();   /* الزر القديم في الشريط العلوي (إن وُجد) */
     if(!document.body) return;
-    if(!FAB){ fcss(); FAB=document.createElement('button'); FAB.type='button'; FAB.id='nbAiFab'; FAB.title='المساعد الذكي — اسأل عن أي شيء في البرنامج (Ctrl+K)'; FAB.setAttribute('aria-label','المساعد الذكي');
+    if(!FAB){ fcss(); FAB=document.createElement('button'); FAB.type='button'; FAB.id='nbAiFab'; FAB.title='المساعد الذكي — انقر للكتابة، أو اضغط مطوّلاً وتحدّث (Ctrl+K)'; FAB.setAttribute('aria-label','المساعد الذكي');
       FAB.innerHTML='<span class="s">✨</span><span class="lb">المساعد الذكي</span>'; FAB.hidden=true;
-      FAB.addEventListener('click',function(e){ e.stopPropagation(); window.nbOpenAssistant(); });
+      /* نقرة = فتح المساعد · ضغطة مطوّلة (نصف ثانية) = فتحه وبدء الاستماع مباشرة */
+      var lpT=0, lpDone=false, lpX=0, lpY=0;
+      var lpCancel=function(){ clearTimeout(lpT); FAB.classList.remove('lp'); };
+      FAB.addEventListener('pointerdown',function(e){ if(e.button>0) return; lpDone=false; lpX=e.clientX; lpY=e.clientY; FAB.classList.add('lp'); clearTimeout(lpT);
+        lpT=setTimeout(function(){ lpDone=true; FAB.classList.remove('lp'); try{ navigator.vibrate&&navigator.vibrate(30); }catch(x){} window.nbOpenAssistant(); setTimeout(function(){ var m=OV&&OV.querySelector('.mic'); if(m&&!m.classList.contains('on')) m.click(); },120); },500); });
+      FAB.addEventListener('pointermove',function(e){ if(Math.abs(e.clientX-lpX)>12||Math.abs(e.clientY-lpY)>12) lpCancel(); });
+      FAB.addEventListener('pointerup',lpCancel); FAB.addEventListener('pointercancel',lpCancel); FAB.addEventListener('pointerleave',lpCancel);
+      FAB.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+      FAB.addEventListener('click',function(e){ e.stopPropagation(); if(lpDone){ lpDone=false; e.preventDefault(); return; } window.nbOpenAssistant(); });
       document.body.appendChild(FAB); }
     var hide=shouldHide(); if(FAB.hidden!==hide) FAB.hidden=hide;
     if(!hide&&!SCROLLING&&FAB.classList.contains('dim')) FAB.classList.remove('dim');
