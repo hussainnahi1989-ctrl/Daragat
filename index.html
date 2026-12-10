@@ -18903,7 +18903,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.150";
+  const APP_VERSION = "1.99.151";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -50493,6 +50493,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.151','9 كانون الأول 2026',[
+  ['🎤','تشخيص المايك','سطر التشخيص يعرض ما يُرجعه التطبيق حرفياً.']
+ ]],
  ['1.99.150','9 كانون الأول 2026',[
   ['🎤','المايك: طريقة اتصال أضمن','البرنامج يسأل التطبيق عن الكلام بنفسه كل لحظة بدل انتظار رسالة منه.']
  ]],
@@ -59250,7 +59253,7 @@ function micFallback(inp,why){ var ua=navigator.userAgent||'', and=/Android/i.te
 function autoGo(q){ if(!OV||!/^(افتح|افتحلي|اذهب|روح|ودني|خذني|انتقل|شغل)( |$)/.test(norm(q))) return; setTimeout(function(){ if(!OV) return; var cp=OV.querySelector('.cd .ca button.p'); if(cp){ cp.click(); return; } if(LIST[0]) LIST[0](); },350); }
 /* سطر تشخيص صغير: دوال جسر التطبيق، وعدد الردود التي وصلت */
 function diag(){ var N=window.DaragatNative, m=[]; try{ for(var k in N){ if(/speech|voice|mic|record/i.test(k)) m.push(k); } }catch(e){}
-  return '<br><small style="opacity:.85">🔧 تشخيص للمطوّر: الجسر = '+(N?'موجود':'غير موجود')+' · دوال الصوت = '+(m.length?esc(m.join('، ')):'—')+' · ردود التطبيق = '+ar(window.__nbSpN||0)+(window.__nbSpErr?' · رسالة التطبيق = '+esc(window.__nbSpErr):'')+(window.__nbSpState?' · حالة = '+esc(window.__nbSpState):'')+' · '+esc((navigator.userAgent.match(/Android [\d.]+/)||[''])[0])+'</small>'+(N&&typeof N.speechTest==='function'?' <button type="button" data-q-test style="border:0;border-radius:99px;padding:3px 10px;font-weight:800;cursor:pointer">🧪 اختبار الربط</button>':''); }
+  return '<br><small style="opacity:.85">🔧 تشخيص للمطوّر: الجسر = '+(N?'موجود':'غير موجود')+' · دوال الصوت = '+(m.length?esc(m.join('، ')):'—')+' · ردود التطبيق = '+ar(window.__nbSpN||0)+(window.__nbSpErr?' · رسالة التطبيق = '+esc(window.__nbSpErr):'')+(window.__nbSpState?' · حالة = '+esc(window.__nbSpState):'')+(window.__nbSpRaw!=null?' · speechPoll ← '+esc(String(window.__nbSpRaw).slice(0,140)):(typeof (window.DaragatNative||{}).speechPoll==='function'?' · speechPoll لم تُستدعَ':''))+' · '+esc((navigator.userAgent.match(/Android [\d.]+/)||[''])[0])+'</small>'+(N&&typeof N.speechTest==='function'?' <button type="button" data-q-test style="border:0;border-radius:99px;padding:3px 10px;font-weight:800;cursor:pointer">🧪 اختبار الربط</button>':''); }
 document.addEventListener('click',function(e){ if(e.target&&e.target.closest&&e.target.closest('[data-q-test]')){ try{ window.DaragatNative.speechTest(); }catch(x){ micHint('❌ '+esc(String(x&&x.message||x))); } } },true);
 function micToggle(inp,btn){
   if(REC){ micStop(); micHint(''); return; }
@@ -59266,11 +59269,11 @@ function micToggle(inp,btn){
     window.nbSpeechError=window.onSpeechError=function(m){ alive(); btn.classList.remove('on'); window.__nbSpErr=String(m||''); micFallback(inp,'⚠️ '+esc(String(m||'تعذّر التعرّف على الصوت'))+diag()); };
     /* نافذة Google الصوتية تُخفي الصفحة مؤقتاً: نوقف المؤقّت أثناء ذلك ونعيده عند الرجوع */
     var vis=function(){ if(!btn.classList.contains('on')){ document.removeEventListener('visibilitychange',vis); return; } if(document.hidden) clearTimeout(window.__nbWd); else arm(8000); }; document.addEventListener('visibilitychange',vis);
-    btn.classList.add('on'); micHint('🎙️ أستمع… تحدّث الآن'); try{ N.startSpeech('ar-IQ'); arm(20000);
+    btn.classList.add('on'); micHint('🎙️ أستمع… تحدّث الآن'); window.__nbSpRaw=null; window.__nbSpState=''; window.__nbSpErr=''; try{ var sr=N.startSpeech('ar-IQ'); if(sr!=null&&sr!==undefined&&String(sr)!=='undefined') window.__nbSpErr='startSpeech ← '+String(sr).slice(0,80); arm(20000);
       /* طريقة السحب: يسأل البرنامج التطبيقَ كل ٣٠٠ ملي ثانية عن حالة الاستماع (أضمن من انتظار رسالة من التطبيق) */
       if(typeof N.speechPoll==='function'){ clearInterval(window.__nbPoll); var lastT='';
         window.__nbPoll=setInterval(function(){ if(!OV||!btn.classList.contains('on')){ clearInterval(window.__nbPoll); return; }
-          var r=null; try{ r=JSON.parse(String(N.speechPoll()||'{}')); }catch(e){ r=null; } if(!r) return; window.__nbSpState=r.state||'';
+          var r=null, raw=''; try{ raw=N.speechPoll(); window.__nbSpRaw=String(raw); r=JSON.parse(String(raw||'{}')); }catch(e){ window.__nbSpRaw=(raw?String(raw):'')+' ⟵ '+String(e&&e.message||e); r=null; } if(!r) return; window.__nbSpState=r.state||'(فارغة)';
           if(r.state==='final'){ clearInterval(window.__nbPoll); window.nbSpeechResult(r.text||'',true); }
           else if(r.state==='error'){ clearInterval(window.__nbPoll); window.nbSpeechError(r.error||r.text||'تعذّر التعرّف على الصوت'); }
           else if(r.text&&r.text!==lastT){ lastT=r.text; window.nbSpeechResult(r.text,false); } },300); }
