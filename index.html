@@ -18903,7 +18903,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.151";
+  const APP_VERSION = "1.99.152";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -50493,6 +50493,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.152','10 كانون الأول 2026',[
+  ['🎤','المايك يعمل مع تطبيق الأندرويد','البرنامج صار ينتظر ردود التطبيق غير المتزامنة (Promise) فيصل الكلام إلى خانة المساعد.']
+ ]],
  ['1.99.151','9 كانون الأول 2026',[
   ['🎤','تشخيص المايك','سطر التشخيص يعرض ما يُرجعه التطبيق حرفياً.']
  ]],
@@ -59254,12 +59257,12 @@ function autoGo(q){ if(!OV||!/^(افتح|افتحلي|اذهب|روح|ودني|�
 /* سطر تشخيص صغير: دوال جسر التطبيق، وعدد الردود التي وصلت */
 function diag(){ var N=window.DaragatNative, m=[]; try{ for(var k in N){ if(/speech|voice|mic|record/i.test(k)) m.push(k); } }catch(e){}
   return '<br><small style="opacity:.85">🔧 تشخيص للمطوّر: الجسر = '+(N?'موجود':'غير موجود')+' · دوال الصوت = '+(m.length?esc(m.join('، ')):'—')+' · ردود التطبيق = '+ar(window.__nbSpN||0)+(window.__nbSpErr?' · رسالة التطبيق = '+esc(window.__nbSpErr):'')+(window.__nbSpState?' · حالة = '+esc(window.__nbSpState):'')+(window.__nbSpRaw!=null?' · speechPoll ← '+esc(String(window.__nbSpRaw).slice(0,140)):(typeof (window.DaragatNative||{}).speechPoll==='function'?' · speechPoll لم تُستدعَ':''))+' · '+esc((navigator.userAgent.match(/Android [\d.]+/)||[''])[0])+'</small>'+(N&&typeof N.speechTest==='function'?' <button type="button" data-q-test style="border:0;border-radius:99px;padding:3px 10px;font-weight:800;cursor:pointer">🧪 اختبار الربط</button>':''); }
-document.addEventListener('click',function(e){ if(e.target&&e.target.closest&&e.target.closest('[data-q-test]')){ try{ window.DaragatNative.speechTest(); }catch(x){ micHint('❌ '+esc(String(x&&x.message||x))); } } },true);
+document.addEventListener('click',function(e){ if(e.target&&e.target.closest&&e.target.closest('[data-q-test]')){ try{ var tv=window.DaragatNative.speechTest(); if(tv&&typeof tv.then==='function') tv.then(function(v){ if(v&&typeof v==='string'&&OV){ var i2=OV.querySelector('input'); i2.value=v; render(v); } },function(e){ micHint('❌ '+esc(String(e&&e.message||e))); }); }catch(x){ micHint('❌ '+esc(String(x&&x.message||x))); } } },true);
 function micToggle(inp,btn){
   if(REC){ micStop(); micHint(''); return; }
   var N=window.DaragatNative; if(N&&typeof N.startSpeech==='function'){
     /* جسر تطبيق الأندرويد: إن لم تصل أي نتيجة خلال ١٠ ثوانٍ فالجهاز بلا خدمة تعرّف على الكلام (مثل أجهزة هواوي بدون خدمات Google) */
-    var avail=true; try{ if(typeof N.speechAvailable==='function') avail=String(N.speechAvailable())!=='false'; }catch(e){}
+    var avail=true; try{ if(typeof N.speechAvailable==='function'){ var av=N.speechAvailable(); if(!(av&&typeof av.then==='function')) avail=String(av)!=='false'; } }catch(e){}
     if(!avail){ micFallback(inp,'⚠️ هذا الجهاز لا يحتوي خدمة التعرّف على الكلام.'); return; }
     if(btn.classList.contains('on')){ clearTimeout(window.__nbWd); try{ N.stopSpeech&&N.stopSpeech(); }catch(e){} btn.classList.remove('on'); micHint(''); return; }
     var alive=function(){ clearTimeout(window.__nbWd); }, arm=function(ms){ clearTimeout(window.__nbWd); window.__nbWd=setTimeout(function(){ if(!OV) return; btn.classList.remove('on'); try{ N.stopSpeech&&N.stopSpeech(); }catch(e){} micFallback(inp,'⚠️ لم يصل أي كلام من التطبيق خلال ثوانٍ.'+diag()); },ms); };
@@ -59269,14 +59272,22 @@ function micToggle(inp,btn){
     window.nbSpeechError=window.onSpeechError=function(m){ alive(); btn.classList.remove('on'); window.__nbSpErr=String(m||''); micFallback(inp,'⚠️ '+esc(String(m||'تعذّر التعرّف على الصوت'))+diag()); };
     /* نافذة Google الصوتية تُخفي الصفحة مؤقتاً: نوقف المؤقّت أثناء ذلك ونعيده عند الرجوع */
     var vis=function(){ if(!btn.classList.contains('on')){ document.removeEventListener('visibilitychange',vis); return; } if(document.hidden) clearTimeout(window.__nbWd); else arm(8000); }; document.addEventListener('visibilitychange',vis);
-    btn.classList.add('on'); micHint('🎙️ أستمع… تحدّث الآن'); window.__nbSpRaw=null; window.__nbSpState=''; window.__nbSpErr=''; try{ var sr=N.startSpeech('ar-IQ'); if(sr!=null&&sr!==undefined&&String(sr)!=='undefined') window.__nbSpErr='startSpeech ← '+String(sr).slice(0,80); arm(20000);
-      /* طريقة السحب: يسأل البرنامج التطبيقَ كل ٣٠٠ ملي ثانية عن حالة الاستماع (أضمن من انتظار رسالة من التطبيق) */
-      if(typeof N.speechPoll==='function'){ clearInterval(window.__nbPoll); var lastT='';
-        window.__nbPoll=setInterval(function(){ if(!OV||!btn.classList.contains('on')){ clearInterval(window.__nbPoll); return; }
-          var r=null, raw=''; try{ raw=N.speechPoll(); window.__nbSpRaw=String(raw); r=JSON.parse(String(raw||'{}')); }catch(e){ window.__nbSpRaw=(raw?String(raw):'')+' ⟵ '+String(e&&e.message||e); r=null; } if(!r) return; window.__nbSpState=r.state||'(فارغة)';
-          if(r.state==='final'){ clearInterval(window.__nbPoll); window.nbSpeechResult(r.text||'',true); }
-          else if(r.state==='error'){ clearInterval(window.__nbPoll); window.nbSpeechError(r.error||r.text||'تعذّر التعرّف على الصوت'); }
-          else if(r.text&&r.text!==lastT){ lastT=r.text; window.nbSpeechResult(r.text,false); } },300); }
+    btn.classList.add('on'); micHint('🎙️ أستمع… تحدّث الآن'); window.__nbSpRaw=null; window.__nbSpState=''; window.__nbSpErr=''; try{
+      /* الجسر في هذا التطبيق يُرجع وعداً (Promise): ننتظر قيمته قبل قراءتها */
+      var when=function(x,ok){ if(x&&typeof x.then==='function'){ x.then(ok,function(e){ window.nbSpeechError(String(e&&(e.message||e)||'خطأ في التطبيق')); }); } else ok(x); };
+      var asObj=function(v){ if(v==null) return null; if(typeof v==='object') return v; var t=String(v).trim(); if(!t||t==='undefined'||t==='null') return null; if(t.charAt(0)==='{'){ try{ return JSON.parse(t); }catch(e){ return {state:'error',error:'رد غير مفهوم: '+t.slice(0,80)}; } } return {state:'final',text:t}; };
+      var lastT='', handle=function(r){ if(!r||!OV||!btn.classList.contains('on')) return false; window.__nbSpState=r.state||'(فارغة)';
+        var tx=r.text||r.result||r.transcript||'';
+        if(r.state==='final'||r.state==='done'||r.state==='result'){ clearInterval(window.__nbPoll); window.nbSpeechResult(tx,true); return true; }
+        if(r.state==='error'){ clearInterval(window.__nbPoll); window.nbSpeechError(r.error||tx||'تعذّر التعرّف على الصوت'); return true; }
+        if(tx&&tx!==lastT){ lastT=tx; window.nbSpeechResult(tx,false); } return false; };
+      when(N.startSpeech('ar-IQ'),function(v){ window.__nbSpErr=v==null?'':('startSpeech ← '+(typeof v==='object'?JSON.stringify(v):String(v)).slice(0,100)); var o=asObj(v); if(o&&(o.state==='final'||o.state==='error')) handle(o); });
+      arm(20000);
+      /* طريقة السحب: يسأل البرنامج التطبيقَ كل ٣٠٠ ملي ثانية عن حالة الاستماع */
+      if(typeof N.speechPoll==='function'){ clearInterval(window.__nbPoll); var busy=false;
+        window.__nbPoll=setInterval(function(){ if(!OV||!btn.classList.contains('on')){ clearInterval(window.__nbPoll); return; } if(busy) return; busy=true;
+          var raw; try{ raw=N.speechPoll(); }catch(e){ busy=false; window.__nbSpRaw='⟵ '+String(e&&e.message||e); return; }
+          when(raw,function(v){ busy=false; window.__nbSpRaw=typeof v==='object'?JSON.stringify(v):String(v); var o=null; try{ o=typeof v==='object'?v:JSON.parse(String(v||'{}')); }catch(e){ window.__nbSpRaw+=' ⟵ '+String(e.message||e); } handle(o); }); },300); }
       return; }catch(e){ alive(); btn.classList.remove('on'); } }
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition, ua=navigator.userAgent||'';
   if(!SR||/Electron/i.test(ua)||(/; wv\)/.test(ua))){ micFallback(inp,''); return; }
