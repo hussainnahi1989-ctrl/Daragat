@@ -18903,7 +18903,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.159";
+  const APP_VERSION = "1.99.162";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -51055,6 +51055,16 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.162','11 كانون الأول 2026',[
+  ['👦👧','خارطة الجلوس: فصل الذكور والإناث','للمدارس المختلطة (اختياري): «قاعات منفصلة» لكل قاعة ذكور/إناث/مختلطة، أو «أعمدة داخل القاعة» مثل العمود الأول إناث والباقي ذكور — مع اقتراح ذكي حسب الأعداد، ولا يجتمع ذكر وأنثى في مقعد واحد.']
+ ]],
+ ['1.99.161','11 كانون الأول 2026',[
+  ['🪑','خارطة الجلوس: مقاعد مختلفة لكل قاعة','اختر «مختلف لكل قاعة» وحدّد مقاعد كل قاعة (مثل ١٨ و٢٠ و٣٠)، مع «✨ حسب عدد الطلاب» ومجموع السعة. يعمل مع التوزيع التلقائي واليدوي، والقاعة الأكبر يُضاف لها قطاع تلقائياً.'],
+  ['🎓','البطاقة الوزارية قسماً رئيسياً','صارت «البطاقة الوزارية» بطاقة مستقلة في صفحة الامتحانات، و«إصدار بطاقات الامتحان» يفتح بطاقة دخول المادة مباشرة.']
+ ]],
+ ['1.99.160','11 كانون الأول 2026',[
+  ['⚡','تمرير أسرع وأنعم في الموجز العام','خلفية متحركة أخف بكثير تتوقف أثناء التمرير، وزر المساعد لم يعد يُثقل الصفحة عند التمرير — التمرير صار أسلس من قبل.']
+ ]],
  ['1.99.159','11 كانون الأول 2026',[
   ['🏃','تطبيق الأستاذ: الهروب وغياب الدرس','المعلم المكلّف بالغياب يختار «هروب / غياب درس»، فيُحدَّد الدرس الحالي تلقائياً من جدوله، ويضغط بجانب الطالب. يصل إلى «غياب الدروس» في البرنامج ويُحسب في الإنذارات والفصل كما يُسجَّل في المدرسة.']
  ]],
@@ -58912,6 +58922,13 @@ function buildGroups(entries,dbl){
 }
 /* توزيع متساوٍ على القاعات */
 function splitHalls(groups,c){
+  if(c.hallSeats){ /* 1.99.161: مقاعد مختلفة لكل قاعة — يُوزَّع الطلاب بنسبة مقاعد كل قاعة */
+    var Hh=c.hallCount, caps=[], tot=0, oo=[], kk=0; for(var q=0;q<Hh;q++){ var cp=window.nbHallCap(c,q); caps.push(cp); tot+=cp; }
+    var nn=Math.min(groups.length,tot), al=caps.map(function(cp){ return Math.min(cp,Math.floor(nn*cp/Math.max(1,tot))); }), rem=nn-al.reduce(function(a,b){ return a+b; },0);
+    while(rem>0){ var bi=-1, bv=-1; for(var q2=0;q2<Hh;q2++){ var sp=caps[q2]-al[q2]; if(sp>0&&(sp/caps[q2])>bv){ bv=sp/caps[q2]; bi=q2; } } if(bi<0) break; al[bi]++; rem--; }
+    for(var q3=0;q3<Hh;q3++){ oo.push(groups.slice(kk,kk+al[q3])); kk+=al[q3]; }
+    return {halls:oo, unseated:Math.max(0,groups.length-nn)};
+  }
   var H=c.hallCount, S=c.seatsPerHall, n=Math.min(groups.length,H*S), base=Math.floor(n/H), ex=n%H, out=[], k=0;
   for(var h=0;h<H;h++){ var m=Math.min(S,base+(h<ex?1:0)); out.push(groups.slice(k,k+m)); k+=m; }
   return {halls:out, unseated:Math.max(0,groups.length-n)};
@@ -58935,13 +58952,13 @@ function hallPages(c,h,groups,land){
   var MAXR=land?5:8;
   var rows=[]; /* كل عنصر = صف بطاقات */
   var total=groups.length, deskNo=0;
-  for(var s=0;s<c.sectors&&deskNo<total;s++){
+  for(var s=0;(s<c.sectors||(c.hallSeats&&s<60))&&deskNo<total;s++){   /* 1.99.161: قطاع إضافي للقاعة الأكبر */
     for(var r=0;r<rpsec&&deskNo<total;r++){
       var cells=[]; for(var k=0;k<cols&&deskNo<total;k++){ cells.push({no:deskNo+1,row:r+1,occ:groups[deskNo]}); deskNo++; }
       rows.push({sec:s,cells:cells});
     }
   }
-  var info={desks:total,students:groups.reduce(function(a,g){ return a+g.length; },0)};
+  var info={desks:groups.filter(function(g){ return g&&g.length; }).length,students:groups.reduce(function(a,g){ return a+g.length; },0)};
   var pages=[], cur=null;
   function newPage(){ cur={rows:[],used:(pages.length?headCont:headFirst)+foot,n:0}; pages.push(cur); }
   newPage();
@@ -58975,12 +58992,14 @@ window.nbSeatFitNames=fitNames;
 function mkPage(p){ var el=document.createElement('section'); el.className=p.cls; el.dataset.hall=p.hall; try{ if(typeof applyExamThemeVars==='function') applyExamThemeVars(el,p.thm); }catch(e){} el.innerHTML=p.html; return el; }
 window.generateSeatingPlan=function(){
   var c=currentSeatingConfig(), geometry=c.sectors*c.rows*c.columns;
-  if(geometry<c.seatsPerHall){ alert('عدد المقاعد المطلوب في القاعة أكبر من توزيع القطاعات والصفوف والأعمدة. زد عدد الصفوف أو الأعمدة أو القطاعات.'); return; }
+  if(!c.hallSeats&&geometry<c.seatsPerHall){ alert('عدد المقاعد المطلوب في القاعة أكبر من توزيع القطاعات والصفوف والأعمدة. زد عدد الصفوف أو الأعمدة أو القطاعات.'); return; }
   var students=examParticipants(c), groups=buildGroups(students,c.doubleSeats), sp=splitHalls(groups,c);
   EXAMS_STATE.seating=c; saveExamsState();
   /* 1.99.144: التوزيع اليدوي للقاعات (اختياري) — عند إيقافه يبقى التوزيع كما هو */
   var man=null; try{ man=typeof window.nbSeatManualSplit==='function'?window.nbSeatManualSplit(c,students):null; }catch(e){ man=null; }
   if(man){ sp=man; groups=[].concat.apply([],man.halls); c=Object.assign({},c,{hallNotes:man.notes}); }
+  /* 1.99.162: فصل الذكور والإناث (اختياري، مع التوزيع التلقائي) */
+  if(!man){ var gsp=null; try{ gsp=typeof window.nbSeatGenderSplit==='function'?window.nbSeatGenderSplit(c,students,buildGroups):null; }catch(e){ gsp=null; } if(gsp){ man=gsp; sp=gsp; groups=[].concat.apply([],gsp.halls); c=Object.assign({},c,{hallNotes:gsp.notes}); } }
   window.__nbSeatPlan={c:c,halls:sp.halls};
   var host=document.getElementById('seatingOutput');
   host.innerHTML='<div class="seating-preview-tools"><span>معاينة مطابقة لورقة A4 — كل قاعة تبدأ بصفحة جديدة، وحتى ٨ صفوف بطاقات في الصفحة</span><div><button onclick="changeSeatingPreviewZoom(-0.2)">− تصغير</button><button class="fit" onclick="fitSeatingPreviews()">ملاءمة الشاشة</button><button onclick="changeSeatingPreviewZoom(0.2)">+ تكبير</button></div></div>';
@@ -58989,7 +59008,7 @@ window.generateSeatingPlan=function(){
   fitNames(host);
   setTimeout(function(){ try{ scaleSeatingPreviews(); }catch(e){} },30);
   if(sp.unseated&&!man){ var w=document.createElement('div'); w.className='unseated-warning'; w.textContent='لم يتم توزيع '+sp.unseated+' مقعد/مجموعة. زد عدد القاعات أو المقاعد.'; host.prepend(w); }
-  else if(groups.length){ var ok=document.createElement('div'); ok.className='seating-capacity'; ok.style.cssText='margin:0'; ok.innerHTML=man?man.msg:'✅ وُزّع <b>'+ar(students.length)+'</b> طالباً على <b>'+ar(sp.halls.filter(function(x){ return x.length; }).length)+'</b> قاعة — أبجدياً داخل كل صف، وبالتساوي بين القاعات.'; host.prepend(ok); }
+  else if(groups.length){ var ok=document.createElement('div'); ok.className='seating-capacity'; ok.style.cssText='margin:0'; ok.innerHTML=man?man.msg:'✅ وُزّع <b>'+ar(students.length)+'</b> طالباً على <b>'+ar(sp.halls.filter(function(x){ return x.length; }).length)+'</b> قاعة — أبجدياً داخل كل صف، '+(c.hallSeats?'وحسب عدد مقاعد كل قاعة.':'وبالتساوي بين القاعات.'); host.prepend(ok); }
   if(man&&man.warn){ var w2=document.createElement('div'); w2.className='unseated-warning'; w2.innerHTML=man.warn; host.prepend(w2); }
   host.scrollIntoView({behavior:'smooth',block:'start'});
 };
@@ -60059,6 +60078,7 @@ var FCSS='#nbAiFab{position:fixed;left:calc(22px + env(safe-area-inset-left));bo
  '#nbAiFab[hidden]{display:none!important}#nbAiFab.dim{opacity:.28;transform:scale(.82);pointer-events:none}#nbAiFab{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}#nbAiFab.lp{transform:scale(1.12);box-shadow:0 0 0 10px rgba(229,57,53,.25),0 10px 26px rgba(0,0,0,.28)}'+
  '@keyframes nbAiPulse{0%{transform:scale(1);opacity:.9}70%{transform:scale(1.35);opacity:0}100%{opacity:0}}'+
  '@keyframes nbAiTw{0%,100%{transform:rotate(0) scale(1)}50%{transform:rotate(-12deg) scale(1.08)}}'+
+ '#nbAiFab .s,#nbAiFab::after{will-change:transform}#nbAiFab.sc .s,#nbAiFab.sc::after{animation-play-state:paused}'+
  '@media (prefers-reduced-motion:reduce){#nbAiFab .s,#nbAiFab::after{animation:none}}'+
  '@media (max-width:600px){#nbAiFab{width:54px;height:54px;font-size:24px;left:calc(18px + env(safe-area-inset-left));bottom:calc(32px + env(safe-area-inset-bottom))}#nbAiFab .lb{font-size:10px!important}}'+
  '#nbAiFab .lb{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);white-space:nowrap;font-family:inherit;font-weight:900;font-size:11px;line-height:1.5;padding:2px 9px;border-radius:99px;background:var(--nbai-lb,#4527a0);color:var(--nbai-lbt,#fff);box-shadow:0 3px 10px rgba(0,0,0,.22);pointer-events:none;letter-spacing:0}'+
@@ -60234,12 +60254,15 @@ function tick(){
   }catch(e){}
 }
 /* إذا كان تحت الزر العائم زر أو حقل من الصفحة يصبح الزر شفافاً ولا يعترض الضغط حتى يُمرَّر المحتوى */
-function dimCheck(){ if(!FAB||FAB.hidden) return; var r=FAB.getBoundingClientRect(), hit=false, pts=[[r.left+r.width/2,r.top+r.height/2],[r.left+8,r.top+r.height/2],[r.right-8,r.top+r.height/2],[r.left+r.width/2,r.top+8],[r.left+r.width/2,r.bottom+14]];
-  var pe=FAB.style.pointerEvents; FAB.style.pointerEvents='none';
-  for(var i=0;i<pts.length&&!hit;i++){ var el=document.elementFromPoint(pts[i][0],pts[i][1]); if(el&&el!==FAB&&!FAB.contains(el)&&el.closest&&el.closest('button,input,select,textarea,.material-btn')&&!el.closest('.dash-card,.stat-card,[class*="card"]:not(button)')) hit=true; }
-  FAB.style.pointerEvents=pe; FAB.classList.toggle('dim',hit); }
+/* 1.99.160: فحص خفيف (مرة كل ١٨٠ ملّي ثانية على الأكثر، بلا تغيير أنماط) حتى يبقى التمرير سلساً */
+var FR=null, dcT=0, dcAt=0;
+function dimCheck(){ if(!FAB||FAB.hidden) return; var t=Date.now(); if(t-dcAt<180){ if(!dcT) dcT=setTimeout(function(){ dcT=0; dimCheck(); },180-(t-dcAt)); return; } dcAt=t;
+  if(!FR||t-(FR.t||0)>2000){ var r=FAB.getBoundingClientRect(); FR={l:r.left,t2:r.top,w:r.width,h:r.height,b:r.bottom,r:r.right,t:t}; }
+  var hit=false, pts=[[FR.l+FR.w/2,FR.t2+FR.h/2],[FR.l+8,FR.t2+FR.h/2],[FR.r-8,FR.t2+FR.h/2]];
+  for(var i=0;i<pts.length&&!hit;i++){ var L=document.elementsFromPoint?document.elementsFromPoint(pts[i][0],pts[i][1]):[]; for(var k=0;k<L.length&&k<6;k++){ var el=L[k]; if(el===FAB||FAB.contains(el)) continue; if(el.closest&&el.closest('button,input,select,textarea,.material-btn')&&!el.closest('.dash-card,.stat-card,[class*="card"]:not(button)')) hit=true; break; } }
+  if(FAB.classList.contains('dim')!==hit) FAB.classList.toggle('dim',hit); }
 /* يُخفَّف الزر فقط أثناء تمرير الصفحة فوق زر آخر، ويعود كاملاً وقابلاً للضغط بعد توقف التمرير */
-var dq=0, SCROLLING=false; window.addEventListener('scroll',function(){ SCROLLING=true; try{ dimCheck(); }catch(e){} clearTimeout(dq); dq=setTimeout(function(){ SCROLLING=false; if(FAB) FAB.classList.remove('dim'); },900); },true);
+var dq=0, SCROLLING=false; window.addEventListener('scroll',function(){ if(!SCROLLING&&FAB) FAB.classList.add('sc'); SCROLLING=true; try{ dimCheck(); }catch(e){} clearTimeout(dq); dq=setTimeout(function(){ SCROLLING=false; if(FAB){ FAB.classList.remove('dim'); FAB.classList.remove('sc'); } },900); },{capture:true,passive:true});
 var tq=0; function soon(){ clearTimeout(tq); tq=setTimeout(tick,120); }
 window.nbAssistantFabRefresh=function(){ lastBg=''; tick(); };
 document.addEventListener('keydown',function(e){ if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='k'||e.key==='K'||e.key==='ك')){ if(!allowed()) return; e.preventDefault(); if(OV) close(); else window.nbOpenAssistant(); } });
@@ -60387,37 +60410,31 @@ window.nbOpenGenderList=function(k){ try{ if(typeof window.openStatusList==='fun
 'use strict';
 if(window.__nb158d) return; window.__nb158d=1;
 var CSS=
-/* الطبقة المتحركة */
+/* الطبقة المتحركة — 1.99.160: خفيفة جداً (تحريك transform فقط، بلا دمج ألوان ولا أقنعة)، وتتوقف أثناء التمرير */
 '#view-dashboard .dashboard-main.nb158{position:relative;isolation:isolate}'+
 '.nbdbg{position:absolute;inset:0;z-index:-1!important;overflow:hidden;pointer-events:none;contain:strict}'+
-'.nbdbg .bl{position:absolute;border-radius:50%;will-change:transform;opacity:var(--o,.55);mix-blend-mode:var(--bm,multiply)}'+
-'.nbdbg .b1{width:62vmax;height:62vmax;top:-22vmax;right:-14vmax;background:radial-gradient(circle at 50% 50%,var(--g1) 0%,transparent 64%);animation:nbg1 26s ease-in-out infinite alternate}'+
-'.nbdbg .b2{width:54vmax;height:54vmax;top:18%;left:-18vmax;background:radial-gradient(circle at 50% 50%,var(--g2) 0%,transparent 62%);animation:nbg2 32s ease-in-out infinite alternate}'+
-'.nbdbg .b3{width:46vmax;height:46vmax;top:46%;right:8%;background:radial-gradient(circle at 50% 50%,var(--g3) 0%,transparent 60%);animation:nbg3 29s ease-in-out infinite alternate}'+
-'.nbdbg .b4{width:58vmax;height:58vmax;bottom:-26vmax;left:18%;background:radial-gradient(circle at 50% 50%,var(--g4) 0%,transparent 62%);animation:nbg4 36s ease-in-out infinite alternate}'+
-'.nbdbg .b5{width:34vmax;height:34vmax;top:6%;left:34%;background:radial-gradient(circle at 50% 50%,var(--g2) 0%,transparent 60%);animation:nbg5 22s ease-in-out infinite alternate;--o:.38}'+
-'@keyframes nbg1{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-9vmax,7vmax,0) scale(1.12)}100%{transform:translate3d(-4vmax,14vmax,0) scale(.94)}}'+
-'@keyframes nbg2{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(12vmax,-6vmax,0) scale(1.15)}100%{transform:translate3d(6vmax,9vmax,0) scale(.9)}}'+
-'@keyframes nbg3{0%{transform:translate3d(0,0,0) scale(.95)}50%{transform:translate3d(-10vmax,-8vmax,0) scale(1.1)}100%{transform:translate3d(8vmax,-3vmax,0) scale(1.05)}}'+
-'@keyframes nbg4{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(10vmax,-10vmax,0) scale(1.08)}100%{transform:translate3d(-8vmax,-4vmax,0) scale(.92)}}'+
-'@keyframes nbg5{0%{transform:translate3d(0,0,0) rotate(0)}100%{transform:translate3d(-14vmax,10vmax,0) rotate(40deg)}}'+
-/* شبكة نقاط خفيفة + لمعة دوّارة */
-'.nbdbg .gr{position:absolute;inset:0;background-image:radial-gradient(var(--dot) 1px,transparent 1.6px);background-size:26px 26px;-webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.75),rgba(0,0,0,.15) 55%,rgba(0,0,0,.5));mask-image:linear-gradient(180deg,rgba(0,0,0,.75),rgba(0,0,0,.15) 55%,rgba(0,0,0,.5));animation:nbgDots 40s linear infinite}'+
-'@keyframes nbgDots{to{background-position:26px 52px}}'+
-'.nbdbg .sh{position:absolute;top:-30%;left:-30%;width:160%;height:90vmax;background:conic-gradient(from 0deg at 50% 50%,transparent 0deg,var(--sh) 40deg,transparent 90deg,transparent 200deg,var(--sh) 240deg,transparent 290deg);opacity:.5;animation:nbgSpin 60s linear infinite;will-change:transform}'+
-'@keyframes nbgSpin{to{transform:rotate(360deg)}}'+
-/* جسيمات صاعدة */
-'.nbdbg .pt{position:absolute;bottom:-12px;width:var(--s,6px);height:var(--s,6px);border-radius:50%;background:var(--pc);box-shadow:0 0 10px var(--pc);opacity:0;animation:nbgUp var(--d,18s) linear infinite;animation-delay:var(--dl,0s);will-change:transform,opacity}'+
-'@keyframes nbgUp{0%{transform:translate3d(0,0,0);opacity:0}10%{opacity:.85}85%{opacity:.6}100%{transform:translate3d(var(--x,20px),-110vh,0);opacity:0}}'+
+'.nbdbg .bl{position:absolute;border-radius:50%;will-change:transform;opacity:var(--o,.85);transform:translateZ(0)}'+
+'.nbdbg .b1{width:46vmax;height:46vmax;top:-14vmax;right:-8vmax;background:radial-gradient(circle,var(--g1) 0%,transparent 66%);animation:nbg1 34s ease-in-out infinite alternate}'+
+'.nbdbg .b2{width:42vmax;height:42vmax;top:26%;left:-12vmax;background:radial-gradient(circle,var(--g2) 0%,transparent 66%);animation:nbg2 40s ease-in-out infinite alternate}'+
+'.nbdbg .b4{width:44vmax;height:44vmax;bottom:-14vmax;left:22%;background:radial-gradient(circle,var(--g4) 0%,transparent 66%);animation:nbg4 46s ease-in-out infinite alternate}'+
+'.nbdbg .b3{width:30vmax;height:30vmax;top:52%;right:6%;background:radial-gradient(circle,var(--g3) 0%,transparent 66%);animation:nbg3 38s ease-in-out infinite alternate}'+
+'@keyframes nbg1{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(-8vmax,10vmax,0) scale(1.1)}}'+
+'@keyframes nbg2{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(10vmax,-6vmax,0) scale(1.12)}}'+
+'@keyframes nbg3{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(-8vmax,-7vmax,0)}}'+
+'@keyframes nbg4{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(8vmax,-9vmax,0) scale(1.06)}}'+
+'.nbdbg .gr{position:absolute;inset:0;background-image:radial-gradient(var(--dot) 1px,transparent 1.6px);background-size:26px 26px;opacity:.55}'+
+'.nbdbg .pt{position:absolute;bottom:0;width:var(--s,6px);height:var(--s,6px);border-radius:50%;background:radial-gradient(circle,var(--pc) 0%,transparent 70%);opacity:0;animation:nbgUp var(--d,18s) linear infinite;animation-delay:var(--dl,0s);will-change:transform,opacity}'+
+'@keyframes nbgUp{0%{transform:translate3d(0,0,0);opacity:0}12%{opacity:.9}85%{opacity:.55}100%{transform:translate3d(var(--x,20px),-90vh,0);opacity:0}}'+
+'.nbdbg.ps *,.nbdbg.hid *{animation-play-state:paused!important}'+
 '@media (prefers-reduced-motion:reduce){.nbdbg *{animation:none!important}}@media print{.nbdbg{display:none!important}}'+
 /* ===== البطاقات: إطار متدرج + تدرج داخلي + عمق (مجسّمة) ===== */
-'#view-dashboard .nbd{--d-c1:rgba(255,255,255,.84);--d-c2:rgba(244,248,254,.76);--d-hl:rgba(255,255,255,.95);--d-sh3:0 1px 0 rgba(255,255,255,.9) inset,0 -1px 0 rgba(15,23,42,.05) inset,0 2px 4px rgba(15,23,42,.06),0 12px 24px -8px rgba(15,23,42,.18),0 26px 48px -20px rgba(15,23,42,.22)}'+
-'html[data-ui-skin^="night"] #view-dashboard .nbd,body.theme-dark #view-dashboard .nbd{--d-hl:rgba(255,255,255,.14);--d-sh3:0 1px 0 rgba(255,255,255,.10) inset,0 -1px 0 rgba(0,0,0,.35) inset,0 2px 6px rgba(0,0,0,.3),0 14px 30px -8px rgba(0,0,0,.5),0 30px 60px -24px rgba(0,0,0,.55)}'+
+'#view-dashboard .nbd{--d-c1:rgba(255,255,255,.84);--d-c2:rgba(244,248,254,.76);--d-hl:rgba(255,255,255,.95);--d-sh3:0 1px 0 rgba(255,255,255,.9) inset,0 2px 4px rgba(15,23,42,.06),0 14px 28px -12px rgba(15,23,42,.22)}'+
+'html[data-ui-skin^="night"] #view-dashboard .nbd,body.theme-dark #view-dashboard .nbd{--d-hl:rgba(255,255,255,.14);--d-sh3:0 1px 0 rgba(255,255,255,.10) inset,0 2px 6px rgba(0,0,0,.3),0 16px 32px -12px rgba(0,0,0,.55)}'+
 '#view-dashboard .nbd .cd.cd{--fr1:var(--a1,var(--c,#3b82f6));--fr2:var(--a2,var(--c,#06b6d4));border:1.5px solid transparent;background:linear-gradient(165deg,var(--d-c1,#ffffff) 0%,var(--d-c2,#f6f9fe) 100%) padding-box,linear-gradient(135deg,color-mix(in srgb,var(--fr1) 70%,transparent),color-mix(in srgb,var(--fr2) 35%,transparent) 45%,var(--d-line) 70%,color-mix(in srgb,var(--fr1) 30%,transparent)) border-box;box-shadow:var(--d-sh3)}'+
 'html[data-ui-skin^="night"] #view-dashboard .nbd .cd.cd,body.theme-dark #view-dashboard .nbd .cd.cd{--d-c1:rgba(255,255,255,.085);--d-c2:rgba(255,255,255,.035)}'+
 'html[data-ui-skin^="night"] #view-dashboard .nbd .cd.cd{background:linear-gradient(165deg,color-mix(in srgb,var(--fr1) 9%,rgba(22,28,45,.8)) 0%,rgba(14,18,30,.74) 100%) padding-box,linear-gradient(135deg,color-mix(in srgb,var(--fr1) 75%,transparent),color-mix(in srgb,var(--fr2) 35%,transparent) 45%,rgba(255,255,255,.08) 70%,color-mix(in srgb,var(--fr1) 35%,transparent)) border-box}'+
 /* البطاقات الرئيسية: تدرج بلون البطاقة + لمعة علوية */
-'#view-dashboard .nbd .hc.cd{background:linear-gradient(160deg,color-mix(in srgb,var(--a1) 13%,var(--d-c1,#fff)) 0%,var(--d-c1,#fff) 46%,color-mix(in srgb,var(--a2) 8%,var(--d-c2,#f6f9fe)) 100%) padding-box,linear-gradient(135deg,var(--a1),color-mix(in srgb,var(--a2) 55%,transparent) 50%,color-mix(in srgb,var(--a1) 25%,transparent)) border-box;box-shadow:var(--d-sh3),0 18px 36px -18px color-mix(in srgb,var(--a1) 55%,transparent)}'+
+'#view-dashboard .nbd .hc.cd{background:linear-gradient(160deg,color-mix(in srgb,var(--a1) 13%,var(--d-c1,#fff)) 0%,var(--d-c1,#fff) 46%,color-mix(in srgb,var(--a2) 8%,var(--d-c2,#f6f9fe)) 100%) padding-box,linear-gradient(135deg,var(--a1),color-mix(in srgb,var(--a2) 55%,transparent) 50%,color-mix(in srgb,var(--a1) 25%,transparent)) border-box;box-shadow:var(--d-sh3)}'+
 'html[data-ui-skin^="night"] #view-dashboard .nbd .hc.cd{background:linear-gradient(160deg,color-mix(in srgb,var(--a1) 22%,rgba(20,26,42,.82)) 0%,rgba(16,20,34,.76) 55%,color-mix(in srgb,var(--a2) 14%,rgba(14,18,30,.78)) 100%) padding-box,linear-gradient(135deg,var(--a1),color-mix(in srgb,var(--a2) 55%,transparent) 50%,color-mix(in srgb,var(--a1) 25%,transparent)) border-box}'+
 '#view-dashboard .nbd .hc::after{content:"";position:absolute;inset:0 0 auto 0;height:46%;border-radius:inherit;background:linear-gradient(180deg,var(--d-hl),transparent);opacity:.35;pointer-events:none}'+
 '#view-dashboard .nbd .hc::before{height:4px!important;box-shadow:0 2px 10px color-mix(in srgb,var(--a1) 60%,transparent)}'+
@@ -60425,7 +60442,7 @@ var CSS=
 '#view-dashboard .nbd .hc .big{text-shadow:0 1px 0 var(--d-hl),0 6px 18px color-mix(in srgb,var(--a1) 30%,transparent)}'+
 '#view-dashboard .nbd .hc:hover{transform:translateY(-4px) scale(1.008);box-shadow:var(--d-sh3),0 26px 46px -18px color-mix(in srgb,var(--a1) 65%,transparent)}'+
 /* المؤشرات المختصرة */
-'#view-dashboard .nbd .k.cd{background:linear-gradient(150deg,color-mix(in srgb,var(--c) 11%,var(--d-c1,#fff)) 0%,var(--d-c1,#fff) 52%,var(--d-c2,#f6f9fe) 100%) padding-box,linear-gradient(135deg,color-mix(in srgb,var(--c) 75%,transparent),color-mix(in srgb,var(--c) 18%,transparent) 55%,var(--d-line)) border-box;box-shadow:var(--d-sh3),0 12px 22px -14px color-mix(in srgb,var(--c) 60%,transparent)}'+
+'#view-dashboard .nbd .k.cd{background:linear-gradient(150deg,color-mix(in srgb,var(--c) 11%,var(--d-c1,#fff)) 0%,var(--d-c1,#fff) 52%,var(--d-c2,#f6f9fe) 100%) padding-box,linear-gradient(135deg,color-mix(in srgb,var(--c) 75%,transparent),color-mix(in srgb,var(--c) 18%,transparent) 55%,var(--d-line)) border-box;box-shadow:var(--d-sh3)}'+
 'html[data-ui-skin^="night"] #view-dashboard .nbd .k.cd{background:linear-gradient(150deg,color-mix(in srgb,var(--c) 20%,rgba(20,26,42,.82)) 0%,rgba(16,20,34,.76) 60%) padding-box,linear-gradient(135deg,color-mix(in srgb,var(--c) 75%,transparent),color-mix(in srgb,var(--c) 18%,transparent) 55%,rgba(255,255,255,.07)) border-box}'+
 '#view-dashboard .nbd .k>i{background:linear-gradient(145deg,color-mix(in srgb,var(--c) 30%,#fff),color-mix(in srgb,var(--c) 14%,transparent))!important}'+
 '#view-dashboard .nbd .k:hover{transform:translateY(-3px);box-shadow:var(--d-sh3),0 18px 30px -14px color-mix(in srgb,var(--c) 70%,transparent)}'+
@@ -60473,23 +60490,30 @@ function themeVars(layer){
   var al=night?0.72:0.62, W=[255,255,255];
   var st=layer.style;
   st.setProperty('--g1',rgba(g1,al)); st.setProperty('--g2',rgba(g2,al*0.95)); st.setProperty('--g3',rgba(g3,al*0.85)); st.setProperty('--g4',rgba(g4,al*0.9));
-  st.setProperty('--o',night?'.8':'.85'); st.setProperty('--bm',night?'screen':'normal');
+  st.setProperty('--o',night?'.9':'.85');
   st.setProperty('--dot',night?'rgba(255,255,255,.10)':rgba(mix(a,W,.2),.14));
   st.setProperty('--sh',night?rgba(mix(b,W,.5),.10):'rgba(255,255,255,.55)');
   st.setProperty('--pc',night?rgba(mix(c,W,.55),.9):rgba(sat(mix(b,W,.25),1.3),.55));
   layer.setAttribute('data-k',KEY);
 }
-function particles(){ var out=''; for(var i=0;i<18;i++){ var x=Math.round((i*73)%100), s=3+((i*7)%6), du=14+((i*11)%14), dl=-((i*5)%20), dx=((i%2)?1:-1)*(10+((i*13)%50));
+function particles(){ var out=''; for(var i=0;i<7;i++){ var x=Math.round((i*73)%100), s=3+((i*7)%6), du=14+((i*11)%14), dl=-((i*5)%20), dx=((i%2)?1:-1)*(10+((i*13)%50));
   out+='<i class="pt" style="right:'+x+'%;--s:'+s+'px;--d:'+du+'s;--dl:'+dl+'s;--x:'+dx+'px"></i>'; } return out; }
 function ensure(){
   var v=document.getElementById('view-dashboard'), main=v&&v.querySelector('.dashboard-main'); if(!main) return;
   addCss(); main.classList.add('nb158');
   var layer=main.querySelector(':scope > .nbdbg');
   if(!layer){ layer=document.createElement('div'); layer.className='nbdbg'; layer.setAttribute('aria-hidden','true');
-    layer.innerHTML='<div class="sh"></div><i class="bl b1"></i><i class="bl b2"></i><i class="bl b3"></i><i class="bl b4"></i><i class="bl b5"></i><div class="gr"></div>'+particles();
+    layer.innerHTML='<div class="gr"></div><i class="bl b1"></i><i class="bl b2"></i><i class="bl b3"></i><i class="bl b4"></i>'+particles(); bindPause(layer);
     main.insertBefore(layer,main.firstChild); }
   var k=[document.documentElement.getAttribute('data-ui-skin'),document.documentElement.className,document.body.className.indexOf('theme-dark')>=0].join('|');
   if(layer.getAttribute('data-k')!==k){ KEY=k; themeVars(layer); }
+}
+/* إيقاف الحركة أثناء التمرير واللمس (يبقى التمرير سلساً) وعند إخفاء الواجهة */
+var PT=0;
+function bindPause(layer){
+  var on=function(){ layer.classList.add('ps'); clearTimeout(PT); PT=setTimeout(function(){ layer.classList.remove('ps'); },450); };
+  window.addEventListener('scroll',on,{passive:true,capture:true}); window.addEventListener('wheel',on,{passive:true}); window.addEventListener('touchmove',on,{passive:true});
+  try{ var io=new IntersectionObserver(function(es){ es.forEach(function(e){ layer.classList.toggle('hid',!e.isIntersecting); }); }); io.observe(layer); }catch(e){}
 }
 window.nbDashBg=ensure;
 if(typeof window.renderDashboard==='function'){
@@ -60540,6 +60564,7 @@ function plan(c,P){
   function peek(k){ var a=L[k]||(L[k]=members(k,P)); while(a.length&&used[a[0].student.id]) a.shift(); return a.length?a[0]:null; }
   var halls=[], notes=[];
   for(var h=0;h<H;h++){
+    cap=window.nbHallCap?window.nbHallCap(c,h):c.seatsPerHall;   /* 1.99.161 */
     var rows=(S.halls[h]||[]).filter(function(r){ return r&&r[0]; }), desks=[];
     if(rows.length){
       /* المرور الأول: أزواج كاملة */
@@ -60562,6 +60587,7 @@ function plan(c,P){
     warn:left.length?'⚠️ لم يُوزَّع <b>'+ar(left.length)+'</b> طالباً: '+Object.keys(byG).map(function(k){ return esc(k)+' ('+ar(byG[k])+')'; }).join('، ')+' — أضفهم إلى قاعة أو زد المقاعد.':''};
 }
 window.nbSeatManualSplit=function(c,P){ var S=M(); if(!S.on) return null; return plan(c,P); };
+window.nbSeatManRender=function(){ try{ render(); }catch(e){} };
 
 /* ---------- الواجهة ---------- */
 var CSS='.nbsm{grid-column:1/-1;min-width:0;max-width:100%;box-sizing:border-box;border:1.5px solid #d1c4e9;border-radius:16px;background:linear-gradient(135deg,#faf5ff,#f0fdfa);padding:12px 14px;display:grid;gap:10px}'+
@@ -60588,10 +60614,11 @@ function render(){
   h+='<p class="nbsm-note">'+(dbl?'لكل قاعة اختر من يجلس معاً في المقعد المزدوج، مثل «الأول / أ» مع «الخامس / أ». يمكنك إضافة أكثر من زوج للقاعة الواحدة فتتوزع مقاعدها بينها بالتناوب.':'لكل قاعة اختر الصفوف أو الشعب التي تجلس فيها.')+' الأسماء مرتبة أبجدياً داخل كل مجموعة.</p><div class="nbsm-halls">';
   for(var i=0;i<c.hallCount;i++){
     var rows=S.halls[i]||[], n=pv.halls[i]?pv.halls[i].length:0, st=pv.halls[i]?pv.halls[i].reduce(function(a,d){ return a+d.length; },0):0;
-    h+='<div class="nbsm-h" data-h="'+i+'"><div class="nbsm-hh"><b>القاعة '+ar(i+1)+'</b><small>'+ar(c.seatsPerHall)+' مقعد'+(dbl?' مزدوج':'')+'</small></div>';
+    var capH=window.nbHallCap?window.nbHallCap(c,i):c.seatsPerHall;
+    h+='<div class="nbsm-h" data-h="'+i+'"><div class="nbsm-hh"><b>القاعة '+ar(i+1)+'</b><small>'+ar(capH)+' مقعد'+(dbl?' مزدوج':'')+'</small></div>';
     rows.forEach(function(r,j){ h+='<div class="nbsm-r" data-r="'+j+'"><select data-sm-a>'+opts(GL,r[0],'— اختر —')+'</select>'+(dbl?'<i>مع</i><select data-sm-b>'+opts(GL,r[1],'— اختر —')+'</select>':'')+'<button type="button" data-sm-del title="حذف">✕</button></div>'; });
     h+='<button type="button" class="nbsm-add" data-sm-add>➕ '+(dbl?'إضافة زوج (صف مع صف)':'إضافة صف أو شعبة')+'</button>';
-    if(rows.length) h+='<div class="nbsm-est'+(n>=c.seatsPerHall?' w':'')+'">'+(n?'سيجلس '+ar(st)+' طالباً في '+ar(n)+' من '+ar(c.seatsPerHall)+' مقعد'+(n>=c.seatsPerHall?' — القاعة ممتلئة':''):'لا طلاب بعد')+'</div>';
+    if(rows.length) h+='<div class="nbsm-est'+(n>=capH?' w':'')+'">'+(n?'سيجلس '+ar(st)+' طالباً في '+ar(n)+' من '+ar(capH)+' مقعد'+(n>=capH?' — القاعة ممتلئة':''):'لا طلاب بعد')+'</div>';
     h+='</div>';
   }
   h+='</div><div class="nbsm-foot"><button type="button" class="nbsm-sug" data-sm-sug>✨ اقتراح توزيع ذكي</button><button type="button" class="nbsm-clr" data-sm-clr>مسح الاختيارات</button><span class="nbsm-left'+(pv.unseated?'':' ok')+'">'+(pv.unseated?'⚠️ غير موزعين: '+ar(pv.unseated)+' طالباً':'✅ جميع الطلاب لهم مقاعد ('+ar(P.length)+')')+'</span></div>';
@@ -60611,7 +60638,8 @@ function suggest(){
   } else secs.forEach(function(s){ units.push({r:[s.k,''],n:dbl?Math.ceil(s.n/2):s.n}); });
   S.halls=[]; for(var i=0;i<c.hallCount;i++) S.halls.push([]);
   var load=S.halls.map(function(){ return 0; });
-  units.sort(function(a,b){ return b.n-a.n; }).forEach(function(u){ var k=0; for(var i=1;i<load.length;i++) if(load[i]<load[k]) k=i; S.halls[k].push(u.r); load[k]+=u.n; });
+  var capOf=function(i){ return window.nbHallCap?window.nbHallCap(c,i):1; };   /* 1.99.161: القاعة الأكبر تأخذ أكثر */
+  units.sort(function(a,b){ return b.n-a.n; }).forEach(function(u){ var k=0; for(var i=1;i<load.length;i++) if(load[i]/capOf(i)<load[k]/capOf(k)) k=i; S.halls[k].push(u.r); load[k]+=u.n; });
   save(); render();
 }
 document.addEventListener('click',function(e){
@@ -60634,6 +60662,266 @@ document.addEventListener('change',function(e){
 function inject(){ var box=document.querySelector('#view-exams .seating-config'); if(!box||document.getElementById('nbSeatMan')) return; var cap=document.getElementById('seatingCapacity'); var d=document.createElement('div'); d.id='nbSeatMan'; d.className='nbsm'; if(cap) box.insertBefore(d,cap); else box.appendChild(d); render(); }
 if(typeof window.renderSeatingPlanner==='function'){ var o=window.renderSeatingPlanner; window.renderSeatingPlanner=function(){ var r=o.apply(this,arguments); try{ inject(); }catch(e){} return r; }; }
 try{ renderSeatingPlanner=window.renderSeatingPlanner; }catch(e){}
+})();
+</script>
+
+<script>
+/* ===== 1.99.161: خارطة الجلوس — عدد مقاعد مختلف لكل قاعة (اختياري) + «البطاقة الوزارية» قسماً رئيسياً في الامتحانات =====
+   عند الإيقاف يبقى كل شيء كما كان (رقم واحد لكل القاعات). الإعداد يُحفظ في EXAMS_STATE.seating.hallSeats فقط. */
+(function(){
+'use strict';
+if(window.__nb161hs) return; window.__nb161hs=1;
+if(/[?&]app=teacher/.test(location.search)) return;
+function ar(n){ try{ return toArabicDigits(String(n)); }catch(e){ return String(n); } }
+function ST(){ try{ return EXAMS_STATE.seating||(EXAMS_STATE.seating={}); }catch(e){ return {}; } }
+function persist(){ try{ saveExamsState(); }catch(e){} }
+/* سعة قاعة معيّنة */
+window.nbHallCap=function(c,h){ var a=c&&c.hallSeats, v=a&&+a[h]; return v>0?v:(c?c.seatsPerHall:20); };
+function hallList(n,def){ var s=ST(), a=Array.isArray(s.hallSeats)?s.hallSeats.slice():(Array.isArray(s.hallSeatsList)?s.hallSeatsList.slice():[]); for(var i=0;i<n;i++){ if(!(+a[i]>0)) a[i]=def; } return a.slice(0,n).map(function(x){ return Math.max(1,Math.min(120,Math.round(+x))); }); }
+/* الإعداد الحالي + مقاعد كل قاعة عند التفعيل */
+if(typeof window.currentSeatingConfig==='function'){
+  var oc=window.currentSeatingConfig;
+  window.currentSeatingConfig=function(){ var c=oc.apply(this,arguments); try{ var s=ST();
+      /* «إنشاء» يحفظ هذا الكائن مكان الإعداد: نُبقي الاختيارات الإضافية محفوظة معه */
+      if(Array.isArray(s.hallSeats)||Array.isArray(s.hallSeatsList)) c.hallSeatsList=(s.hallSeats||s.hallSeatsList).slice();
+      if(s.gsep) c.gsep=s.gsep;
+      if(s.hallSeatsOn){ c.hallSeats=hallList(c.hallCount,c.seatsPerHall); c.hallSeatsOn=true; } }catch(e){} return c; };
+  try{ currentSeatingConfig=window.currentSeatingConfig; }catch(e){}
+}
+/* ---------- اللوحة ---------- */
+var CSS='.nbhs{grid-column:1/-1;min-width:0;box-sizing:border-box;border:1.5px solid #b2dfdb;border-radius:16px;background:linear-gradient(135deg,#f0fdfa,#f8fafc);padding:12px 14px;display:grid;gap:10px}'+
+ '.nbhs-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.nbhs-top b{font-size:15px;color:#004d40}'+
+ '.nbhs-sw{display:inline-flex;border:1px solid #80cbc4;border-radius:99px;overflow:hidden;background:#fff}.nbhs-sw button{border:0;background:transparent;padding:8px 14px;font:inherit;font-weight:800;font-size:13px;cursor:pointer;color:#00695c}.nbhs-sw button.on{background:#00796b;color:#fff}'+
+ '.nbhs-note{margin:0;font-size:12.5px;color:#475569;line-height:1.8}'+
+ '.nbhs-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}'+
+ '.nbhs-h{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:8px 10px;display:grid;gap:6px;justify-items:center;position:relative;transition:border-color .15s,box-shadow .15s}.nbhs-h.big{border-color:#f59e0b;box-shadow:0 0 0 3px rgba(245,158,11,.14)}'+
+ '.nbhs-h b{font-size:13px;color:#1e293b}.nbhs-st{display:flex;align-items:center;gap:6px}'+
+ '.nbhs-st button{width:32px;height:32px;border-radius:10px;border:0;background:#e0f2f1;color:#00695c;font:900 18px inherit;font-family:inherit;cursor:pointer;line-height:1}.nbhs-st button:active{transform:scale(.92)}'+
+ '.nbhs .nbhs-st input{width:58px!important;min-width:0!important;height:36px!important;text-align:center;border:1.5px solid #80cbc4;border-radius:10px;font:900 17px inherit;font-family:inherit;padding:0!important;color:#004d40;background:#fff}'+
+ '.nbhs-h small{font-size:11px;font-weight:800;color:#64748b}.nbhs-h small.w{color:#b45309}'+
+ '.nbhs-f{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.nbhs-f button{border:0;border-radius:99px;padding:8px 14px;font:inherit;font-weight:900;font-size:12.5px;cursor:pointer}.nbhs-f .a{background:#00796b;color:#fff}.nbhs-f .b{background:#eef2f7;color:#334155}'+
+ '.nbhs-sum{font-size:12.5px;font-weight:800;border-radius:10px;padding:7px 10px;background:#ecfdf5;color:#065f46}.nbhs-sum.w{background:#fff7ed;color:#9a3412}'+
+ '.mat-field.nbhs-off select{opacity:.45;pointer-events:none}.mat-field.nbhs-off label:after{content:" — مختلف لكل قاعة ↓";color:#00796b;font-weight:800;font-size:11px}'+
+ 'html[data-ui-skin^="night"] .nbhs,body.theme-dark .nbhs{background:#13201f;border-color:#24443f}html[data-ui-skin^="night"] .nbhs-h,body.theme-dark .nbhs-h{background:#182826;border-color:#24443f}html[data-ui-skin^="night"] .nbhs-h b,body.theme-dark .nbhs-h b,html[data-ui-skin^="night"] .nbhs-top b,body.theme-dark .nbhs-top b{color:#e0f2f1}'+
+ 'html[data-ui-skin^="night"] .nbhs .nbhs-st input,body.theme-dark .nbhs .nbhs-st input{background:#0f1a19;color:#b2dfdb}html[data-ui-skin^="night"] .nbhs-note,body.theme-dark .nbhs-note{color:#94a3b8}'+
+ '@media print{.nbhs{display:none!important}}';
+function css(){ if(document.getElementById('nbHsCss')) return; var s=document.createElement('style'); s.id='nbHsCss'; s.textContent=CSS; document.head.appendChild(s); }
+function cfg(){ try{ return currentSeatingConfig(); }catch(e){ return null; } }
+function need(c){ var P=0; try{ P=examParticipants(c).length; }catch(e){} return {P:P, desks:c.doubleSeats?Math.ceil(P/2):P}; }
+function render(){
+  var host=document.getElementById('nbHallSeats'); if(!host) return; css();
+  var s=ST(), c=cfg(); if(!c) return; var on=!!s.hallSeatsOn, dbl=!!c.doubleSeats, geo=c.sectors*c.rows*c.columns;
+  var f=document.getElementById('seatPerHall'), mf=f&&f.closest('.mat-field'); if(mf) mf.classList.toggle('nbhs-off',on);
+  var h='<div class="nbhs-top"><b>🪑 عدد المقاعد في القاعات</b><div class="nbhs-sw"><button type="button" data-hs="same" class="'+(on?'':'on')+'">رقم واحد لكل القاعات</button><button type="button" data-hs="each" class="'+(on?'on':'')+'">✏️ مختلف لكل قاعة</button></div></div>';
+  if(!on){ host.innerHTML=h+'<p class="nbhs-note">كل القاعات '+ar(c.seatsPerHall)+' مقعداً (من «عدد المقاعد في كل قاعة»). اختر «مختلف لكل قاعة» لتحديد مقاعد كل قاعة وحدها، مثل: الأولى ١٨، الثانية ٢٠، الثالثة ٣٠.</p>'; return; }
+  var A=hallList(c.hallCount,c.seatsPerHall), tot=A.reduce(function(a,b){ return a+b; },0), N=need(c), cap=tot*(dbl?2:1);
+  h+='<p class="nbhs-note">اكتب عدد المقاعد لكل قاعة أو استعمل + و −. '+(dbl?'المقعد المزدوج يتسع لطالبين. ':'')+'القاعة التي مقاعدها أكثر من شكل القاعة ('+ar(geo)+' = القطاعات × الصفوف × الأعمدة) يُضاف لها قطاع تلقائياً.</p><div class="nbhs-g">';
+  A.forEach(function(n,i){ h+='<div class="nbhs-h'+(n>geo?' big':'')+'" data-i="'+i+'"><b>القاعة '+ar(i+1)+'</b><div class="nbhs-st"><button type="button" data-hd="1" aria-label="زيادة">+</button><input type="number" inputmode="numeric" min="1" max="120" value="'+n+'" data-hv aria-label="مقاعد القاعة '+(i+1)+'"><button type="button" data-hd="-1" aria-label="تقليل">−</button></div><small'+(n>geo?' class="w"':'')+'>'+ar(n)+' مقعد'+(dbl?' = '+ar(n*2)+' طالب':'')+(n>geo?' · قطاع إضافي':'')+'</small></div>'; });
+  h+='</div><div class="nbhs-f"><button type="button" class="a" data-hs="fit">✨ حسب عدد الطلاب</button><button type="button" class="b" data-hs="all">توحيد على '+ar(A[0])+'</button>'+
+    '<span class="nbhs-sum'+(cap<N.P?' w':'')+'">المجموع '+ar(tot)+' مقعد ('+ar(cap)+' طالب) · المشمولون '+ar(N.P)+' — '+(cap>=N.P?'✅ يكفي'+(cap>N.P?' ويزيد '+ar(cap-N.P):''):'⚠️ ينقص '+ar(N.P-cap)+' — زد المقاعد أو القاعات')+'</span></div>';
+  host.innerHTML=h;
+}
+function setA(A){ var s=ST(); s.hallSeats=A; s.hallSeatsList=A.slice(); persist(); }
+function cur(){ var c=cfg(); return c?hallList(c.hallCount,c.seatsPerHall):[]; }
+function refresh(){ render(); try{ updateSeatingCapacity(); }catch(e){} try{ window.nbSeatManRender&&window.nbSeatManRender(); }catch(e){} }
+document.addEventListener('click',function(e){
+  var t=e.target; if(!t||!t.closest||!t.closest('#nbHallSeats')) return; var b, s=ST(), c=cfg(); if(!c) return;
+  if((b=t.closest('[data-hs]'))){ var k=b.getAttribute('data-hs');
+    if(k==='same'){ s.hallSeatsOn=false; if(Array.isArray(s.hallSeats)) s.hallSeatsList=s.hallSeats.slice(); delete s.hallSeats; persist(); refresh(); return; }
+    if(k==='each'){ s.hallSeatsOn=true; s.hallSeats=hallList(c.hallCount,c.seatsPerHall); persist(); refresh(); return; }
+    if(k==='all'){ var A0=cur(); setA(A0.map(function(){ return A0[0]; })); refresh(); return; }
+    if(k==='fit'){ /* مقاعد تكفي الطلاب بالتساوي — مع إبقاء ما كتبته نسبةً بين القاعات */
+      var N=need(c).desks, A1=cur(), sum=A1.reduce(function(a,x){ return a+x; },0)||1, out=A1.map(function(x){ return Math.max(1,Math.floor(N*x/sum)); }), left=N-out.reduce(function(a,x){ return a+x; },0), i=0;
+      while(left>0&&i<500){ out[i%out.length]++; left--; i++; } setA(out); refresh(); return; }
+  }
+  if((b=t.closest('[data-hd]'))){ var hEl=b.closest('[data-i]'), ix=+hEl.getAttribute('data-i'), A=cur(); A[ix]=Math.max(1,Math.min(120,A[ix]+(+b.getAttribute('data-hd')))); setA(A); refresh(); return; }
+});
+document.addEventListener('change',function(e){
+  var t=e.target; if(!t||!t.closest) return;
+  if(t.hasAttribute&&t.hasAttribute('data-hv')&&t.closest('#nbHallSeats')){ var ix=+t.closest('[data-i]').getAttribute('data-i'), A=cur(), v=parseInt(String(t.value).replace(/[٠-٩]/g,function(d){ return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }),10); A[ix]=Math.max(1,Math.min(120,isFinite(v)?v:A[ix])); setA(A); refresh(); return; }
+  if(/^(seatHallCount|seatPerHall|seatDouble|seatParticipants|seatExamType|seatSectors|seatRows|seatColumns)$/.test(t.id||'')) setTimeout(render,0);
+});
+function inject(){ var box=document.querySelector('#view-exams .seating-config'); if(!box||document.getElementById('nbHallSeats')) return; var f=document.getElementById('seatPerHall'), mf=f&&f.closest('.mat-field'); var d=document.createElement('div'); d.id='nbHallSeats'; d.className='nbhs';
+  var man=document.getElementById('nbSeatMan'), capB=document.getElementById('seatingCapacity'); box.insertBefore(d,man||capB||null); render(); }
+if(typeof window.renderSeatingPlanner==='function'){ var o=window.renderSeatingPlanner; window.renderSeatingPlanner=function(){ var r=o.apply(this,arguments); try{ inject(); }catch(e){} return r; }; try{ renderSeatingPlanner=window.renderSeatingPlanner; }catch(e){} }
+/* السعة الكلية في سطر «عدد الطلاب — السعة الكلية» */
+if(typeof window.updateSeatingCapacity==='function'){ var ou=window.updateSeatingCapacity; window.updateSeatingCapacity=function(){ var r=ou.apply(this,arguments); try{ var c=cfg(); if(c&&c.hallSeats){ var box=document.getElementById('seatingCapacity'); if(box){ var tot=c.hallSeats.reduce(function(a,b){ return a+b; },0)*(c.doubleSeats?2:1); box.innerHTML=box.innerHTML.replace(/السعة الكلية: <strong>\d+<\/strong>/,'السعة الكلية: <strong>'+tot+'</strong>').replace(/ — ⚠️ شكل القاعة يستوعب[^<]*/,'')+' — <span style="color:#00796b;font-weight:800">مقاعد مختلفة لكل قاعة</span>'; } } }catch(e){} return r; }; try{ updateSeatingCapacity=window.updateSeatingCapacity; }catch(e){} }
+
+/* ===== البطاقة الوزارية: قسم رئيسي في «الامتحانات» (لا تبويب داخل «إصدار بطاقات الامتحان») ===== */
+window.__nbMcMode=false;
+window.openMinisterialCards=function(){ window.__nbMcMode=true; try{ renderExamCardsView(); }catch(e){} navigateTo('view-exam-cards',{from:'exams',mc:1}); };
+if(typeof window.openExamCards==='function'){ var oe=window.openExamCards; window.openExamCards=function(){ window.__nbMcMode=false; return oe.apply(this,arguments); }; try{ openExamCards=window.openExamCards; }catch(e){} }
+if(typeof window.renderExamCardsView==='function'){
+  var orv=window.renderExamCardsView;
+  window.renderExamCardsView=function(){
+    var pro=typeof window.nbProOn==='function'&&window.nbProOn();
+    if(pro&&!window.__nbMcMode&&typeof window.nbRenderExamCardsOld==='function'){ /* «إصدار بطاقات الامتحان»: البطاقة السابقة مباشرة */
+      var r0=window.nbRenderExamCardsOld.apply(this,arguments); try{ var el=document.getElementById('view-exam-cards'), t=el&&el.querySelector('.nbx-tabs'); if(t) t.remove(); }catch(e){} return r0; }
+    var r=orv.apply(this,arguments);
+    try{ var el2=document.getElementById('view-exam-cards'), t2=el2&&el2.querySelector('.nbx-tabs'); if(t2&&window.__nbMcMode) t2.remove(); }catch(e){}
+    return r; };
+  try{ renderExamCardsView=window.renderExamCardsView; }catch(e){}
+}
+/* بطاقة القسم في الصفحة الرئيسية للامتحانات (للحسابات التي تظهر لها الأقسام الخاصة فقط) */
+(function(){ var s=document.createElement('style'); s.textContent='html.nbx-lock [onclick*="openMinisterialCards"]{display:none!important}.exam-module-card.nbmc-card .emc-icon{background:linear-gradient(135deg,#1a237e,#00897b)!important;color:#fff}'; document.head.appendChild(s); })();
+function addTile(){ var el=document.getElementById('view-exams'); if(!el||el.querySelector('[onclick*="openMinisterialCards"]')) return; var ref=el.querySelector('.exams-home-grid [onclick*="openExamCardsFromExams"]'); if(!ref) return;
+  if(typeof window.nbProOn==='function'&&!window.nbProOn()) return;
+  var b=document.createElement('button'); b.className='exam-module-card nbmc-card'; b.setAttribute('onclick','openMinisterialCards()');
+  b.innerHTML='<span class="emc-icon">🎓</span><h3>البطاقة الوزارية</h3><p>بطاقة الاشتراك في الامتحانات العامة للصفوف الوزارية — أربع بطاقات في ورقة A4 بالصورة والرقم الامتحاني.</p>';
+  ref.parentNode.insertBefore(b,ref.nextSibling); }
+if(typeof window.renderExamsHome==='function'){ var oh=window.renderExamsHome; window.renderExamsHome=function(){ var r=oh.apply(this,arguments); try{ addTile(); }catch(e){} return r; }; try{ renderExamsHome=window.renderExamsHome; }catch(e){} }
+})();
+</script>
+
+<script>
+/* ===== 1.99.162: خارطة الجلوس — فصل الذكور والإناث (للمدارس المختلطة، اختياري) =====
+   • قاعات منفصلة: لكل قاعة «ذكور» أو «إناث» أو «مختلطة».   • أعمدة داخل القاعة: لكل عمود «ذكور» أو «إناث».
+   • المقعد المزدوج لا يجمع ذكراً وأنثى أبداً. • يعمل مع التوزيع التلقائي، ويحترم مقاعد كل قاعة. الإعداد في EXAMS_STATE.seating.gsep فقط. */
+(function(){
+'use strict';
+if(window.__nb162g) return; window.__nb162g=1;
+if(/[?&]app=teacher/.test(location.search)) return;
+function ar(n){ try{ return toArabicDigits(String(n)); }catch(e){ return String(n); } }
+function ST(){ try{ var s=EXAMS_STATE.seating||(EXAMS_STATE.seating={}); return s; }catch(e){ return {}; } }
+function G(){ var s=ST(); var g=s.gsep||(s.gsep={mode:'off',halls:[],cols:[],same:true}); if(!Array.isArray(g.halls)) g.halls=[]; if(!Array.isArray(g.cols)) g.cols=[]; if(g.same==null) g.same=true; return g; }
+function persist(){ try{ saveExamsState(); }catch(e){} }
+function gn(v){ try{ return window.nbGenderNorm?window.nbGenderNorm(v):''; }catch(e){ return ''; } }
+function capOf(c,h){ return window.nbHallCap?window.nbHallCap(c,h):c.seatsPerHall; }
+function cfg(){ try{ return currentSeatingConfig(); }catch(e){ return null; } }
+function parts(c){ try{ return examParticipants(c); }catch(e){ return []; } }
+function sexes(P){ var F=[],M=[],U=[]; P.forEach(function(e){ var g=gn(e.student&&e.student.gender); (g==='أنثى'?F:g==='ذكر'?M:U).push(e); }); return {F:F,M:M,U:U}; }
+function desksFor(n,dbl){ return dbl?Math.ceil(n/2):n; }
+function colsOf(c,h){ var g=G(), C=Math.max(1,c.columns), a=(g.same?g.cols[0]:g.cols[h])||g.cols[0]||[]; var out=[]; for(var k=0;k<C;k++) out.push(a[k]==='f'?'f':'m'); return out; }
+function hallT(c,h){ var t=G().halls[h]; return t==='f'||t==='m'?t:'x'; }
+function capSex(c,h,sx){ var cap=capOf(c,h), C=colsOf(c,h), n=0; for(var i=0;i<cap;i++) if(C[i%C.length]===sx) n++; return n; }
+/* توزيع مجموعات على قاعات بنسبة السعة المتاحة */
+function fill(groups,idxs,room){ var tot=idxs.reduce(function(a,h){ return a+room[h]; },0), n=Math.min(groups.length,tot), al={}, k=0, out={};
+  idxs.forEach(function(h){ al[h]=Math.min(room[h],Math.floor(n*room[h]/Math.max(1,tot))); });
+  var rem=n-idxs.reduce(function(a,h){ return a+al[h]; },0);
+  while(rem>0){ var bi=-1,bv=-1; idxs.forEach(function(h){ var sp=room[h]-al[h]; if(sp>0&&sp/room[h]>bv){ bv=sp/room[h]; bi=h; } }); if(bi<0) break; al[bi]++; rem--; }
+  idxs.forEach(function(h){ out[h]=groups.slice(k,k+al[h]); k+=al[h]; room[h]-=al[h]; });
+  return {by:out, left:groups.slice(k)}; }
+/* ---------- التوزيع ---------- */
+window.nbSeatGenderSplit=function(c,P,build){
+  var g=G(); if(!g.mode||g.mode==='off') return null;
+  var S=sexes(P); if(!S.F.length||!S.M.length) return null;
+  var H=c.hallCount, dbl=!!c.doubleSeats, gF=build(S.F,dbl), gM=build(S.M,dbl), gU=build(S.U,dbl), halls=[], notes=[], left=0, i;
+  if(g.mode==='halls'){
+    var room=[], fI=[], mI=[], xI=[]; for(i=0;i<H;i++){ room.push(capOf(c,i)); halls.push([]); var t=hallT(c,i); (t==='f'?fI:t==='m'?mI:xI).push(i); }
+    var a=fill(gF,fI,room), b=fill(gM,mI,room); fI.forEach(function(h){ halls[h]=a.by[h]||[]; }); mI.forEach(function(h){ halls[h]=b.by[h]||[]; });
+    /* القاعات المختلطة: من لم يُحدَّد جنسه، ثم الزائد من الإناث والذكور (كل مقعد من جنس واحد) */
+    var rest=gU.concat(a.left,b.left), x=fill(rest,xI,room); xI.forEach(function(h){ halls[h]=x.by[h]||[]; }); left=x.left.length;
+    /* لا قاعة مختلطة: من لم يُحدَّد جنسه يجلس في المقاعد الباقية (مقعد مستقل لكل مجموعة) بدل أن يبقى بلا مقعد */
+    if(left){ var all=[]; for(i=0;i<H;i++) all.push(i); var y=fill(x.left,all,room); all.forEach(function(h){ halls[h]=halls[h].concat(y.by[h]||[]); }); left=y.left.length; }
+    for(i=0;i<H;i++){ var t2=hallT(c,i); notes.push(t2==='f'?'👧 قاعة الإناث':t2==='m'?'👦 قاعة الذكور':'👥 قاعة مختلطة'); }
+  } else {
+    var rf=[], rm=[], qf={}, qm={}; for(i=0;i<H;i++){ rf.push(capSex(c,i,'f')); rm.push(capSex(c,i,'m')); }
+    var idx=[]; for(i=0;i<H;i++) idx.push(i);
+    var af=fill(gF,idx,rf), am=fill(gM,idx,rm), extra=gU.concat(af.left,am.left);
+    for(i=0;i<H;i++){
+      var cap=capOf(c,i), C=colsOf(c,i), F=(af.by[i]||[]).slice(), M=(am.by[i]||[]).slice(), D=[];
+      for(var k=0;k<cap;k++){ var sx=C[k%C.length], q=sx==='f'?F:M; D.push(q.length?q.shift():null); }
+      /* من بقي (غير محدد الجنس أو زائد): في المقاعد الفارغة، لا يجاور جنساً آخر في المقعد نفسه */
+      for(var k2=0;k2<D.length&&extra.length;k2++) if(!D[k2]) D[k2]=extra.shift();
+      while(D.length&&!D[D.length-1]) D.pop();
+      halls.push(D.map(function(d){ return d||[]; }));
+      var fc=[], mc=[]; C.forEach(function(s,j){ (s==='f'?fc:mc).push(ar(j+1)); });
+      notes.push('الأعمدة من اليمين: '+(mc.length?'👦 ذكور '+mc.join('، '):'')+(mc.length&&fc.length?' · ':'')+(fc.length?'👧 إناث '+fc.join('، '):''));
+    }
+    left=extra.length;
+  }
+  var seatedF=0, seatedM=0, idF={}; S.F.forEach(function(e){ idF[e.student.id]=1; });
+  halls.forEach(function(hh){ hh.forEach(function(d){ d.forEach(function(e){ if(idF[e.student.id]) seatedF++; else if(gn(e.student.gender)==='ذكر') seatedM++; }); }); });
+  var lostStudents=P.length-halls.reduce(function(a,hh){ return a+hh.reduce(function(b,d){ return b+d.length; },0); },0);
+  return {halls:halls, notes:notes, unseated:left,
+    msg:'✅ فصل حسب الجنس ('+(g.mode==='halls'?'قاعات منفصلة':'أعمدة داخل القاعة')+'): جلست <b>'+ar(seatedF)+'</b> طالبة و<b>'+ar(seatedM)+'</b> طالباً — لا يجتمع ذكر وأنثى في مقعد واحد.',
+    warn:(lostStudents>0?'⚠️ لم يُوزَّع <b>'+ar(lostStudents)+'</b> طالباً — زد المقاعد أو غيّر توزيع '+(g.mode==='halls'?'القاعات':'الأعمدة')+'. ':'')+(S.U.length?'ℹ️ <b>'+ar(S.U.length)+'</b> بلا «الجنس» في البيانات — وُضعوا في '+(g.mode==='halls'?'القاعات المختلطة أو المقاعد الباقية':'المقاعد الفارغة')+'. حدّد جنسهم من بيانات الطلاب ← عمود «الجنس» ثم أعد الإنشاء.':'')};
+};
+/* ---------- اقتراح ذكي ---------- */
+function suggest(){
+  var c=cfg(); if(!c) return; var g=G(), S=sexes(parts(c)), dbl=!!c.doubleSeats, H=c.hallCount, dF=desksFor(S.F.length,dbl), dM=desksFor(S.M.length,dbl), dU=desksFor(S.U.length,dbl), i;
+  if(g.mode==='halls'){
+    var order=[]; for(i=0;i<H;i++) order.push(i); order.sort(function(a,b){ return capOf(c,b)-capOf(c,a); });
+    var needF=dF, needM=dM, T=[]; for(i=0;i<H;i++) T[i]='x';
+    order.forEach(function(h){ var cp=capOf(c,h); if(needF<=0&&needM<=0){ T[h]=dU>0?'x':(dF>=dM?'f':'m'); return; } if(needF>=needM){ T[h]='f'; needF-=cp; } else { T[h]='m'; needM-=cp; } });
+    if(dU>0&&!T.some(function(t){ return t==='x'; })){ /* قاعة مختلطة لمن لم يُحدَّد جنسه إن زادت السعة */ }
+    g.halls=T;
+  } else {
+    var C=Math.max(1,c.columns), r=dF/Math.max(1,dF+dM), nf=Math.max(C>1?1:0,Math.min(C>1?C-1:C,Math.round(C*r)));
+    var row=[]; for(i=0;i<C;i++) row.push(i<nf?'f':'m');
+    g.same=true; g.cols=[row];
+    /* إن لم تكفِ مقاعد أحد الجنسين: عدّل القاعات واحدة واحدة */
+    var tf=0, tm=0; for(i=0;i<H;i++){ tf+=capSex(c,i,'f'); tm+=capSex(c,i,'m'); }
+    if((tf<dF||tm<dM)&&C>1&&H>1){ g.same=false; g.cols=[]; for(i=0;i<H;i++) g.cols.push(row.slice());
+      for(var guard=0;guard<H*C&&(tf<dF||tm<dM);guard++){ var h2=guard%H, R=g.cols[h2], need=tf<dF?'f':'m', other=need==='f'?'m':'f', j=need==='f'?R.indexOf('m'):R.lastIndexOf('f');
+        if(j>=0&&R.filter(function(x){ return x===other; }).length>1){ R[j]=need; tf=0; tm=0; for(i=0;i<H;i++){ tf+=capSex(c,i,'f'); tm+=capSex(c,i,'m'); } } } }
+  }
+  persist(); render();
+}
+/* ---------- الواجهة ---------- */
+var CSS='.nbgs{grid-column:1/-1;min-width:0;box-sizing:border-box;border:1.5px solid #f8bbd0;border-radius:16px;background:linear-gradient(135deg,#fdf2f8,#eff6ff);padding:12px 14px;display:grid;gap:10px}'+
+ '.nbgs-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.nbgs-top b{font-size:15px;color:#831843}'+
+ '.nbgs-mode{display:inline-flex;flex-wrap:wrap;border:1px solid #f9a8d4;border-radius:14px;overflow:hidden;background:#fff}.nbgs-mode button{border:0;background:transparent;padding:8px 12px;font:inherit;font-weight:800;font-size:12.5px;cursor:pointer;color:#9d174d}.nbgs-mode button.on{background:linear-gradient(135deg,#1565c0,#c2185b);color:#fff}'+
+ '.nbgs-note{margin:0;font-size:12.5px;color:#475569;line-height:1.8}'+
+ '.nbgs-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:8px}'+
+ '.nbgs-h{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:8px 10px;display:grid;gap:6px}.nbgs-h b{font-size:13px;color:#1e293b}.nbgs-h small{font-size:11px;font-weight:800;color:#64748b}'+
+ '.nbgs-t{display:flex;gap:4px;flex-wrap:wrap}.nbgs-t button{flex:1;min-width:0;border:1.5px solid #e2e8f0;background:#fff;border-radius:10px;padding:7px 4px;font:inherit;font-weight:800;font-size:12px;cursor:pointer;color:#334155;white-space:nowrap}'+
+ '.nbgs-t button.m.on{background:#e3f2fd;border-color:#1e88e5;color:#0d47a1}.nbgs-t button.f.on{background:#fce4ec;border-color:#ec407a;color:#ad1457}.nbgs-t button.x.on{background:#f3e8ff;border-color:#8b5cf6;color:#5b21b6}'+
+ '.nbgs-cols{display:flex;gap:5px;direction:rtl}.nbgs-cols button{flex:1;min-width:0;border:1.5px solid;border-radius:10px;padding:8px 2px;font:inherit;font-weight:900;font-size:12px;cursor:pointer;line-height:1.3}.nbgs-cols button.m{background:#e3f2fd;border-color:#64b5f6;color:#0d47a1}.nbgs-cols button.f{background:#fce4ec;border-color:#f48fb1;color:#ad1457}.nbgs-cols button small{display:block;font-size:10px;font-weight:700;opacity:.85;color:inherit}'+
+ '.nbgs-f{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.nbgs-f button{border:0;border-radius:99px;padding:8px 14px;font:inherit;font-weight:900;font-size:12.5px;cursor:pointer}.nbgs-f .a{background:linear-gradient(135deg,#1565c0,#c2185b);color:#fff}.nbgs-f label{font-size:12.5px;font-weight:800;color:#334155;display:flex;gap:6px;align-items:center}'+
+ '.nbgs-sum{display:flex;gap:8px;flex-wrap:wrap}.nbgs-sum span{font-size:12.5px;font-weight:800;border-radius:10px;padding:6px 10px;background:#ecfdf5;color:#065f46}.nbgs-sum span.w{background:#fff7ed;color:#9a3412}.nbgs-sum span.m{background:#e3f2fd;color:#0d47a1}.nbgs-sum span.f{background:#fce4ec;color:#ad1457}'+
+ 'html[data-ui-skin^="night"] .nbgs,body.theme-dark .nbgs{background:#1d1622;border-color:#4a2a3d}html[data-ui-skin^="night"] .nbgs-h,body.theme-dark .nbgs-h,html[data-ui-skin^="night"] .nbgs-mode,body.theme-dark .nbgs-mode,html[data-ui-skin^="night"] .nbgs-t button,body.theme-dark .nbgs-t button{background:#241b2b;border-color:#4a2a3d;color:#f1e7ee}html[data-ui-skin^="night"] .nbgs-top b,body.theme-dark .nbgs-top b,html[data-ui-skin^="night"] .nbgs-h b,body.theme-dark .nbgs-h b{color:#fbcfe8}html[data-ui-skin^="night"] .nbgs-note,body.theme-dark .nbgs-note{color:#a8a1b3}'+
+ '@media print{.nbgs{display:none!important}}';
+function css(){ if(document.getElementById('nbGsCss')) return; var s=document.createElement('style'); s.id='nbGsCss'; s.textContent=CSS; document.head.appendChild(s); }
+function render(){
+  var host=document.getElementById('nbSeatGender'); if(!host) return; css();
+  var c=cfg(); if(!c){ host.hidden=true; return; } var P=parts(c), S=sexes(P);
+  if(!S.F.length||!S.M.length){ host.hidden=true; host.innerHTML=''; return; }   /* يظهر للمدارس المختلطة فقط */
+  host.hidden=false;
+  var g=G(), dbl=!!c.doubleSeats, H=c.hallCount, C=Math.max(1,c.columns), man=false; try{ man=!!(EXAMS_STATE.seatingManual&&EXAMS_STATE.seatingManual.on); }catch(e){}
+  var h='<div class="nbgs-top"><b>👦👧 فصل الذكور والإناث</b><div class="nbgs-mode"><button type="button" data-gs="off" class="'+(g.mode==='off'||!g.mode?'on':'')+'">بدون فصل</button><button type="button" data-gs="halls" class="'+(g.mode==='halls'?'on':'')+'">🚪 قاعات منفصلة</button><button type="button" data-gs="cols" class="'+(g.mode==='cols'?'on':'')+'">▥ أعمدة داخل القاعة</button></div></div>';
+  var sum='<div class="nbgs-sum"><span class="f">👧 إناث '+ar(S.F.length)+'</span><span class="m">👦 ذكور '+ar(S.M.length)+'</span>'+(S.U.length?'<span class="w">بلا جنس محدد '+ar(S.U.length)+'</span>':'');
+  if(!g.mode||g.mode==='off'){ host.innerHTML=h+'<p class="nbgs-note">المدرسة مختلطة: اختر «قاعات منفصلة» (قاعة للذكور وقاعة للإناث) أو «أعمدة داخل القاعة» (مثل العمود الأول إناث والباقي ذكور). في الحالتين لا يجتمع ذكر وأنثى في مقعد واحد.</p>'+sum+'</div>'; return; }
+  var dF=desksFor(S.F.length,dbl), dM=desksFor(S.M.length,dbl), cF=0, cM=0, cX=0, i;
+  if(g.mode==='halls'){
+    h+='<p class="nbgs-note">حدّد نوع كل قاعة. القاعات «المختلطة» تستقبل من لم يُحدَّد جنسه والزائد عن قاعات الجنسين — وكل مقعد فيها من جنس واحد.</p><div class="nbgs-g">';
+    for(i=0;i<H;i++){ var t=hallT(c,i), cp=capOf(c,i); if(t==='f') cF+=cp; else if(t==='m') cM+=cp; else cX+=cp;
+      h+='<div class="nbgs-h" data-i="'+i+'"><b>القاعة '+ar(i+1)+' <small>· '+ar(cp)+' مقعد'+(dbl?' مزدوج':'')+'</small></b><div class="nbgs-t"><button type="button" class="m'+(t==='m'?' on':'')+'" data-ht="m">👦 ذكور</button><button type="button" class="f'+(t==='f'?' on':'')+'" data-ht="f">👧 إناث</button><button type="button" class="x'+(t==='x'?' on':'')+'" data-ht="x">👥 مختلطة</button></div></div>'; }
+    h+='</div>';
+  } else {
+    h+='<p class="nbgs-note">اضغط على العمود لتبديله بين 👦 ذكور و👧 إناث. العمود ١ هو الأيمن في الورقة. '+(C<2?'<b style="color:#b45309">القاعة عمود واحد فقط — زد «عدد الأعمدة» إلى ٢ أو أكثر.</b>':'')+'</p>';
+    var rowsHtml=function(hi){ var CC=colsOf(c,hi), cap=capOf(c,hi); return '<div class="nbgs-cols" data-i="'+hi+'">'+CC.map(function(s,j){ var n=0; for(var k=0;k<cap;k++) if(k%C===j) n++; return '<button type="button" class="'+s+'" data-col="'+j+'">'+(s==='f'?'👧 إناث':'👦 ذكور')+'<small>العمود '+ar(j+1)+' · '+ar(n)+' مقعد</small></button>'; }).join('')+'</div>'; };
+    if(g.same){ h+='<div class="nbgs-h"><b>كل القاعات</b>'+rowsHtml(0)+'</div>'; }
+    else { h+='<div class="nbgs-g">'; for(i=0;i<H;i++) h+='<div class="nbgs-h"><b>القاعة '+ar(i+1)+' <small>· '+ar(capOf(c,i))+' مقعد</small></b>'+rowsHtml(i)+'</div>'; h+='</div>'; }
+    for(i=0;i<H;i++){ cF+=capSex(c,i,'f'); cM+=capSex(c,i,'m'); }
+  }
+  var okF=cF>=dF, okM=cM>=dM;
+  sum='<div class="nbgs-sum"><span class="'+(okF?'':'w')+'">👧 '+ar(S.F.length)+' طالبة ← '+(dbl?'تحتاج '+ar(dF)+' مقعداً، ':'')+'مقاعد الإناث '+ar(cF)+(okF?' ✅':' ⚠️')+'</span><span class="'+(okM?'':'w')+'">👦 '+ar(S.M.length)+' طالباً ← '+(dbl?'تحتاج '+ar(dM)+' مقعداً، ':'')+'مقاعد الذكور '+ar(cM)+(okM?' ✅':' ⚠️')+'</span>'+(g.mode==='halls'&&cX?'<span>👥 مختلطة '+ar(cX)+'</span>':'')+(S.U.length?'<span class="w">بلا جنس محدد '+ar(S.U.length)+'</span>':'')+'</div>';
+  h+='<div class="nbgs-f"><button type="button" class="a" data-gs="sug">✨ اقتراح ذكي حسب الأعداد</button>'+(g.mode==='cols'&&H>1?'<label><input type="checkbox" data-gs-same'+(g.same?' checked':'')+'> نفس ترتيب الأعمدة لكل القاعات</label>':'')+'</div>'+sum+
+    (man?'<p class="nbgs-note" style="color:#b45309">ℹ️ الفصل حسب الجنس يعمل مع «⚙️ التوزيع التلقائي». أنت الآن على «✋ أحدّد بنفسي».</p>':'');
+  host.innerHTML=h;
+}
+window.nbSeatGenderRender=render;
+document.addEventListener('click',function(e){
+  var t=e.target; if(!t||!t.closest||!t.closest('#nbSeatGender')) return; var g=G(), c=cfg(), b; if(!c) return;
+  if((b=t.closest('[data-gs]'))){ var k=b.getAttribute('data-gs');
+    if(k==='sug') return suggest();
+    var first=g.mode!==k&&k!=='off'&&((k==='halls'&&!g.halls.some(function(x){ return x==='f'||x==='m'; }))||(k==='cols'&&!g.cols.length));
+    g.mode=k; persist(); if(first) return suggest(); render(); return; }
+  if((b=t.closest('[data-ht]'))){ var i=+b.closest('[data-i]').getAttribute('data-i'); while(g.halls.length<=i) g.halls.push('x'); g.halls[i]=b.getAttribute('data-ht'); persist(); render(); return; }
+  if((b=t.closest('[data-col]'))){ var hi=+b.closest('[data-i]').getAttribute('data-i'), j=+b.getAttribute('data-col'), key=g.same?0:hi;
+    var row=colsOf(c,key); row[j]=row[j]==='f'?'m':'f'; if(g.same) g.cols=[row]; else { while(g.cols.length<c.hallCount) g.cols.push(colsOf(c,g.cols.length)); g.cols[hi]=row; } persist(); render(); return; }
+});
+document.addEventListener('change',function(e){
+  var t=e.target; if(!t||!t.closest) return;
+  if(t.hasAttribute&&t.hasAttribute('data-gs-same')&&t.closest('#nbSeatGender')){ var g=G(), c=cfg(); if(!c) return; if(t.checked){ g.same=true; g.cols=[colsOf(c,0)]; } else { var base=colsOf(c,0); g.same=false; g.cols=[]; for(var i=0;i<c.hallCount;i++) g.cols.push(base.slice()); } persist(); render(); return; }
+  if(/^(seatHallCount|seatPerHall|seatDouble|seatParticipants|seatExamType|seatSectors|seatRows|seatColumns)$/.test(t.id||'')) setTimeout(render,0);
+  if(t.closest('#nbHallSeats')) setTimeout(render,0);
+});
+document.addEventListener('click',function(e){ var t=e.target; if(t&&t.closest&&(t.closest('#nbHallSeats [data-hs],#nbHallSeats [data-hd],#nbSeatMan [data-sm-mode]'))) setTimeout(render,30); });
+function inject(){ var box=document.querySelector('#view-exams .seating-config'); if(!box||document.getElementById('nbSeatGender')) return; var d=document.createElement('div'); d.id='nbSeatGender'; d.className='nbgs'; d.hidden=true;
+  var man=document.getElementById('nbSeatMan'), capB=document.getElementById('seatingCapacity'); box.insertBefore(d,man||capB||null); render(); }
+if(typeof window.renderSeatingPlanner==='function'){ var o=window.renderSeatingPlanner; window.renderSeatingPlanner=function(){ var r=o.apply(this,arguments); try{ inject(); }catch(e){} return r; }; try{ renderSeatingPlanner=window.renderSeatingPlanner; }catch(e){} }
 })();
 </script>
 
