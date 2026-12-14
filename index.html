@@ -6531,6 +6531,39 @@ if (typeof module !== 'undefined' && module.exports) { module.exports = QRCodeLi
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ادارة المدرسه والامتحانات">
 <link rel="apple-touch-icon" href="icon-192.png">
+<script>
+/* ===== 1.99.170: النسخة التجريبية — معاينة الطباعة متاحة، أما الطباعة الفعلية وتصدير PDF فبعد التفعيل =====
+   يُطبَّق فقط حين يكون الحساب «تجريبي». المفعَّلون (دائم/مدة) والأجهزة الملحقة وتطبيق الأستاذ لا يتأثرون. */
+(function(){
+'use strict';
+if(window.nbTrialGate) return;
+var TEACHER=/[?&]app=teacher/.test(location.search);
+function isTrial(){ if(TEACHER) return false; try{ var i=window.__actGetInfo&&window.__actGetInfo(); return !!(i&&i.valid!==false&&i.trial===true&&i.status!=='guest'&&i.plan!=='guest'); }catch(e){ return false; } }
+window.nbIsTrial=isTrial;
+var last=0;
+function notice(kind){
+  try{ if(window.nbBusyHide) window.nbBusyHide(); }catch(e){}
+  try{ var bz=document.querySelectorAll('.pdf-toast,.nbpv-toast'); [].forEach.call(bz,function(x){ x.remove(); }); }catch(e){}
+  if(Date.now()-last<700) return; last=Date.now();
+  var old=document.getElementById('nbTrialNo'); if(old) old.remove();
+  var m=document.createElement('div'); m.id='nbTrialNo';
+  m.setAttribute('style','position:fixed;inset:0;z-index:2147483600;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl');
+  m.innerHTML='<div style="background:#fff;color:#1f2937;border-radius:20px;max-width:420px;width:100%;padding:22px 20px 18px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35);font-family:inherit">'+
+    '<div style="font-size:42px;line-height:1">🔒</div><h3 style="margin:10px 0 6px;font-size:18px;font-weight:900">'+(kind==='pdf'?'تصدير PDF':'الطباعة')+' بعد تفعيل البرنامج</h3>'+
+    '<p style="margin:0 0 14px;font-size:14px;line-height:1.9;font-weight:700;color:#475569">أنت في <b>النسخة التجريبية</b>: تستطيع فتح معاينة الطباعة وتجربة كل خياراتها،<br>أما الطباعة الفعلية وتصدير PDF فتعمل بعد التفعيل.</p>'+
+    '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button type="button" data-t="act" style="border:0;border-radius:12px;padding:11px 18px;font:inherit;font-weight:900;font-size:14px;cursor:pointer;background:linear-gradient(135deg,#ef6c00,#c62828);color:#fff">🔑 تفعيل البرنامج</button>'+
+    '<button type="button" data-t="x" style="border:0;border-radius:12px;padding:11px 18px;font:inherit;font-weight:900;font-size:14px;cursor:pointer;background:#eef2f6;color:#1f2937">متابعة المعاينة</button></div></div>';
+  m.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-t]'); if(e.target===m||(b&&b.getAttribute('data-t')==='x')){ m.remove(); return; }
+    if(b&&b.getAttribute('data-t')==='act'){ m.remove(); try{ var t=document.getElementById('btnActivateTop'); if(t&&!t.disabled){ t.click(); return; } }catch(_){} try{ window.__actOpen&&window.__actOpen({preventDefault:function(){},stopPropagation:function(){},stopImmediatePropagation:function(){}}); }catch(_){} } });
+  document.body.appendChild(m);
+}
+/* يُستدعى عند كل طباعة/PDF فعلي: true = ممنوع (تجريبي) */
+window.nbTrialGate=function(kind){ if(!isTrial()) return false; notice(kind); return true; };
+/* طباعة الشاشة كاملة */
+try{ var oP=window.print; window.print=function(){ if(window.nbTrialGate('print')) return; return oP.apply(window,arguments); }; }catch(e){}
+})();
+</script>
+
 <script>/* 1.99.163: اختصار «تطبيق الأستاذ» على الشاشة الرئيسية (أندرويد وآيفون) يفتح تطبيق الأستاذ لا البرنامج الرئيسي */
 (function(){try{
   var T=/[?&]app=teacher(?:&|$)/.test(location.search), base=location.href.replace(/[?#].*$/,''), dir=base.replace(/[^\/]*$/,'');
@@ -18932,7 +18965,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.169";
+  const APP_VERSION = "1.99.170";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -20717,6 +20750,7 @@ window.ABOUT_SUPPORT_PHONE = ABOUT_SUPPORT_PHONE;
   }
   async function capturePrintFrame(frame, filename, destination){
     if(PDF_BUSY) return;
+    if(window.nbTrialGate&&window.nbTrialGate('pdf')) return; /* 1.99.170 */
     PDF_BUSY = true; pdfToast('جاري إنشاء ملف PDF حقيقي…');
     try{
       var blob = await rasterBlobFor(frame, filename);   /* 1.99.129: الأوراق المصوَّرة تُوضع مباشرة بقياس الورقة */
@@ -20733,6 +20767,7 @@ window.ABOUT_SUPPORT_PHONE = ABOUT_SUPPORT_PHONE;
     }finally{ PDF_BUSY = false; }
   }
   async function downloadPdfFromPrintFrame(frame, filename, destination){
+    if(window.nbTrialGate&&window.nbTrialGate('pdf')) return 'blocked'; /* 1.99.170 */
     if(!frame || !frame.contentDocument) throw new Error('نافذة الطباعة غير جاهزة');
     var blob = await rasterBlobFor(frame, filename);   /* 1.99.129 */
     if(!blob && nativePdfFallbackOk(frame)){ var nf = await nativePdfFallback(frame); if(nf) return 'native'; }
@@ -27675,6 +27710,7 @@ function installIntercept(){
       frame.__nbPvSeen=true; var a=ARMED; ARMED=null; try{ sessionStorage.removeItem('nbPvMiss'); }catch(e){} pvLog('وصلت ورقة الطباعة بعد '+Math.round((Date.now()-a.at)/100)/10+' ث');
       try{ showPreview(frame,a); return; }catch(e){ pvLog('خطأ في فتح المعاينة: '+(e&&e.message)); try{console.warn('nb-preview',e);}catch(_){} try{ closePreview(); }catch(_){} }
     }
+    if(window.nbTrialGate&&window.nbTrialGate(window.__nbPdfUntil&&Date.now()<window.__nbPdfUntil?'pdf':'print')) return; /* 1.99.170: التجريبي */
     return f.apply(this,arguments);
   };
   w.__nbPv=true; w.__nbPdfH=f.__nbPdfH; w.__nbWrapped=f.__nbWrapped; window.printIframeNow=w;
@@ -29198,6 +29234,7 @@ function toggleEdit(){
 }
 function act(kind,orient,auto){
   if(!PV||!CTX) return;
+  if(window.nbTrialGate&&window.nbTrialGate(kind)) return; /* 1.99.170: التجريبي — المعاينة فقط */
   var g=CTX.groups[CTX.gi]||{};
   if(orient&&orient!=='N'&&orient!==PV.orient&&g[orient]){
     if(PV.edited&&!confirm('ستُعاد بناء الورقة بالاتجاه '+(orient==='L'?'الأفقي':'العمودي')+' وتضيع التعديلات التي عملتها في المعاينة. هل تريد المتابعة؟')) return;
@@ -48987,7 +49024,7 @@ function printDoc(doc){
     f.style.cssText='position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;background:#fff';
     document.body.appendChild(f);
     var d=f.contentDocument||f.contentWindow.document; d.open(); d.write(html); d.close();
-    var waited=0;(function wt(){ var imgs=[].slice.call(d.images||[]); if(imgs.every(function(i){ return i.complete; })||waited>4000) setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ toast('تعذرت الطباعة'); } },250); else { waited+=200; setTimeout(wt,200); } })();
+    var waited=0;(function wt(){ var imgs=[].slice.call(d.images||[]); if(imgs.every(function(i){ return i.complete; })||waited>4000) setTimeout(function(){ if(window.nbTrialGate&&window.nbTrialGate('print')) return; try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ toast('تعذرت الطباعة'); } },250); else { waited+=200; setTimeout(wt,200); } })();
     setTimeout(function(){ try{ f.remove(); }catch(e){} },180000);
   }
   if(n&&typeof n.printHtml==='function'){
@@ -51089,6 +51126,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.170','14 كانون الأول 2026',[
+  ['🔒','النسخة التجريبية: معاينة فقط','في الفترة التجريبية تعمل معاينة الطباعة بكل خياراتها، أما الطباعة الفعلية وتصدير PDF فبعد التفعيل. المفعّلون لا يتأثرون.']
+ ]],
  ['1.99.169','14 كانون الأول 2026',[
   ['🔎','نافذة البحث تتمرّر حتى آخرها','على الهاتف والتابلت (متصفح كروم) كان آخر النتيجة يختفي تحت شريط المتصفح — أصبحت تتمرّر كاملة.'],
   ['📈','المستويات الشهرية من البحث','جدول واحد بالمواد والأشهر، ومعه الدرجات الشهرية من سجل الدرجات (الأشهر ومعدلا الفصلين ونصف السنة والسعي).']
@@ -54538,7 +54578,7 @@ function printLoad(){
   var html='<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>توزيع النصاب</title><style>@page{size:A4;margin:10mm}body{font-family:Tahoma,Arial,sans-serif;color:#111}h1{text-align:center;font-size:18px;margin:0 0 2mm}h2{text-align:center;font-size:13px;margin:0 0 5mm;color:#444}.w{columns:2;column-gap:6mm}.b{break-inside:avoid;margin:0 0 5mm}h3{margin:0 0 1.5mm;font-size:13px;background:#0d2b5c;color:#fff;padding:1.5mm 3mm;border-radius:2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}table{width:100%;border-collapse:collapse;font-size:11.5px}th,td{border:1px solid #999;padding:1.3mm 2mm;text-align:right}th{background:#eef2f7;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body><h1>توزيع النصاب</h1><h2>'+esc(sch)+'</h2><div class="w">'+body+'</div></body></html>';
   try{ if(typeof window.nbPrintHtml==='function'){ window.nbPrintHtml(html); return; } }catch(e){}
   var f=document.createElement('iframe'); f.style.cssText='position:fixed;width:0;height:0;border:0;left:-9999px'; document.body.appendChild(f);
-  var d=f.contentDocument; d.open(); d.write(html); d.close(); setTimeout(function(){ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} setTimeout(function(){ f.remove(); },2000); },300);
+  var d=f.contentDocument; d.open(); d.write(html); d.close(); setTimeout(function(){ if(window.nbTrialGate&&window.nbTrialGate('print')){ f.remove(); return; } try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){} setTimeout(function(){ f.remove(); },2000); },300);
 }
 /* ربط: سجل المعلم/المدرس */
 if(typeof window.currentGradebookTeacherName==='function'){
@@ -57107,8 +57147,8 @@ function previewDoc(title,css,body,landscape,fitSel,pages,onPrint,onPdf){
   var rz=function(){ zoom(); }; window.addEventListener('resize',rz);
   var close=function(){ window.removeEventListener('resize',rz); m.remove(); };
   m.querySelector('.x').onclick=close;
-  m.querySelector('.pr').onclick=function(){ onPrint(); };
-  m.querySelector('.pdf').onclick=function(){ onPdf(); };
+  m.querySelector('.pr').onclick=function(){ if(window.nbTrialGate&&window.nbTrialGate('print')) return; onPrint(); };
+  m.querySelector('.pdf').onclick=function(){ if(window.nbTrialGate&&window.nbTrialGate('pdf')) return; onPdf(); };
   document.addEventListener('keydown',function k(e){ if(e.key==='Escape'&&document.getElementById('nbxPv')===m){ close(); document.removeEventListener('keydown',k); } });
 }
 function mcPrint(items,asPdf){
