@@ -584,6 +584,22 @@ function approve(email, plan, amount){
   }).then(()=>alert("✅ تم تفعيل الاشتراك: "+planLabel(selected)))
     .catch(e=>alert("❌ تعذر حفظ التفعيل: "+e.message));
 }
+/* 1.99.178: تمديد الفترة التجريبية لزبون لم يُفعَّل — يصل لجهازه فوراً ويُفتح البرنامج إن كانت تجربته منتهية */
+function trialEndOf(r){ const reg=toTs(r.registeredAt)||0; return Math.max(reg?reg+3*86400000:0,+r.trialUntil||0); }
+function extendTrial(accountRef){
+  const k=resolveAccountKey(accountRef), cur=allAccounts[k]||{};
+  if(cur.status==="approved"){alert("هذا الحساب مفعّل — التمديد للحسابات التجريبية فقط");return;}
+  const ans=prompt("كم يوماً تضيف للفترة التجريبية؟\n(الحساب: "+(cur.schoolName||cur.email||"")+")","3");
+  if(ans===null)return;
+  const days=parseInt(String(ans).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)),10);
+  if(!(days>=1&&days<=60)){alert("أدخل عدداً من الأيام بين 1 و 60");return;}
+  const now=Date.now(), end=trialEndOf(cur), from=Math.max(now,end), until=from+days*86400000;
+  const upd={trialUntil:until,trialExtendedAt:firebase.database.ServerValue.TIMESTAMP,trialExtCount:(+cur.trialExtCount||0)+1};
+  if(cur.status==="rejected") upd.status=cur.phone?"pending":"trial";
+  db.ref("activation/accounts/"+k).update(upd)
+    .then(()=>alert("✅ تم تمديد الفترة التجريبية "+days+" أيام — تنتهي: "+fmtDate(until)+"\nتصل للزبون فوراً إذا كان جهازه متصلاً بالإنترنت."))
+    .catch(e=>alert("❌ تعذر التمديد: "+e.message));
+}
 function resolveAccountKey(ref){
   const raw=String(ref||"");
   // The table already knows Firebase's exact key. Prefer it; only encode an email
@@ -987,7 +1003,7 @@ function renderTable(list,title){
       <div class="at-sub"><span class="at-num">#${i+1}</span>
         <span class="badge-status s-${String(r.status||"trial").replace(/[^A-Za-z0-9_-]/g,"")}">${statusLabel(r.status)}</span>${isReset?' <span class="badge-status s-reset-pw">🔑 استعادة</span>':""}
       </div>${activationSource(r)?`<div class="src-warn" title="لم يتغيّر شيء في هذا الحساب — هذه علامة للمراجعة فقط">${esc(activationSource(r))}</div>`:""}
-      <div class="at-sub">📅 التسجيل: ${esc(fmtDate(toTs(r.registeredAt)))}${isApproved&&r.approvedAt?" · التفعيل: "+esc(fmtDate(toTs(r.approvedAt))):""}</div>`;
+      <div class="at-sub">📅 التسجيل: ${esc(fmtDate(toTs(r.registeredAt)))}${isApproved&&r.approvedAt?" · التفعيل: "+esc(fmtDate(toTs(r.approvedAt))):""}</div>${(!isApproved&&!isStopped&&trialEndOf(r))?(()=>{ const te=trialEndOf(r), dl=Math.ceil((te-Date.now())/86400000); return `<div class="at-sub ${dl<=0?"at-bad":dl<=1?"at-warn":""}">🆓 التجربة: ${dl>0?"باقي "+dl+" يوم — تنتهي "+esc(fmtDate(te)):"انتهت "+esc(fmtDate(te))}${+r.trialExtCount?" · مُدّدت "+(+r.trialExtCount)+" مرة":""}</div>`; })():""}`;
 
     /* 2) المدير */
     const principalCell=`<div class="at-strong">${esc(r.principalName||r.name||"—")}</div>
@@ -1037,6 +1053,7 @@ function renderTable(list,title){
           ?`<button class="btn warn small" onclick="renewOnlineSync(${jsEm},0)" title="انتهى اشتراك الربط أونلاين — اضغط للتجديد سنة">🌐 أونلاين منتهي — جدّد</button>`
           :`<button class="btn success small" onclick="setOnlineSync(${jsEm},false)" title="الربط أونلاين مفعّل — اضغط للإيقاف">🌐 أونلاين ✓${+r.onlineSyncUntil?" حتى "+osDate(+r.onlineSyncUntil):""}</button><button class="btn ghost small" onclick="renewOnlineSync(${jsEm},${+r.onlineSyncUntil||0})" title="تجديد سنة إضافية">🔁 +سنة</button>`)
         :`<button class="btn ghost small" onclick="setOnlineSync(${jsEm},true)" title="تفعيل الربط أونلاين لتطبيق الأستاذ — اشتراك سنوي">🌐 أونلاين</button>`}
+      ${(!isApproved&&!isStopped)?`<button class="btn violet small" onclick="extendTrial(${jsKey})" title="إعادة/تمديد الفترة التجريبية لهذا الزبون">🎁 تمديد التجربة</button>`:""}
       ${!isStopped?`<button class="btn warn small" onclick="stopAccount(${jsEm})">⏹ إيقاف</button>`:""}
       <button class="btn danger small" onclick="del(${jsEm})">🗑 حذف</button>
     </div>`;

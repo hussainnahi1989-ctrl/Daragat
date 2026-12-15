@@ -17917,7 +17917,7 @@ if(document.readyState==='loading'){
       if(!acc.phone||!/^07[0-9]{9}$/.test(normIraqPhoneLocal(acc.phone))){
         return {ok:false, reason:"need_phone", account:acc};
       }
-      const end = acc.registeredAt + TRIAL_DAYS*86400000;
+      const end = Math.max(acc.registeredAt + TRIAL_DAYS*86400000, +acc.trialUntil||0);   /* 1.99.178: تمديد التجربة من الإدارة */
       if(end>now()) return {ok:true, trial:true, daysLeft:Math.ceil((end-now())/86400000), account:acc};
       // Trial ended
       if(acc.status==="pending") return {ok:false, reason:"pending", account:acc};
@@ -18000,6 +18000,15 @@ if(document.readyState==='loading'){
       cb&&cb({pending:true}); return;
     }
     acc.cloudConfirmed=true;
+    try{ /* 1.99.178: تمديد الفترة التجريبية من الإدارة — يصل فوراً ويُفتح البرنامج إن كانت التجربة منتهية */
+      var tu=+v.trialUntil||0;
+      if(tu && tu!==(+acc.trialUntil||0) && v.status!=="approved"){
+        var wasOk=false; try{ wasOk=!!canOpenApp().ok; }catch(_e){}
+        acc.trialUntil=tu; saveState(state);
+        var nowOk=false; try{ nowOk=!!canOpenApp().ok; }catch(_e){}
+        if(!wasOk && nowOk && state.activeEmail===acc.email){ try{ showMsg("🎁 تم تمديد الفترة التجريبية — يُفتح البرنامج الآن","ok"); }catch(_e){} setTimeout(function(){ location.reload(); },1400); }
+      }
+    }catch(_e){}
     if(v.accountDisabled||["suspended","disabled","deleted","cancelled"].includes(v.status)){
       markAccountStopped(acc,v.disabledReason||"تم إيقاف الحساب من الإدارة",cb);return;
     }
@@ -18331,7 +18340,7 @@ if(document.readyState==='loading'){
       email:email, name:v.name||"", schoolName:v.schoolName||"", passwordHash:v.passwordHash, password:v.password||pw||"",
       status: stopped?"suspended":(v.status==="approved"?"approved":(v.status||"trial")),
       accountDisabled:!!v.accountDisabled, disabledReason:v.disabledReason||"",
-      registeredAt:v.registeredAt||now(), expiresAt:v.expiresAt||0, activatedAt:v.activatedAt||0, paidAmount:v.paidAmount||"",
+      registeredAt:v.registeredAt||now(), expiresAt:v.expiresAt||0, activatedAt:v.activatedAt||0, paidAmount:v.paidAmount||"", trialUntil:+v.trialUntil||0,
       plan:normalizePlan(v.plan||v.planCode), phone:v.phone||"", activeDeviceId:deviceId(), cloudConfirmed:true,
       deviceHistory:v.deviceHistory||[{id:deviceId(),registeredAt:now(),info:deviceInfo()}]
     };
@@ -18922,7 +18931,7 @@ if(document.readyState==='loading'){
     const v=canOpenApp();
     return {email:acc.email, name:acc.name||"", principalName:acc.principalName||"", schoolName:acc.schoolName||"", phone:acc.phone||"",
       password:acc.password||"", google:acc.authProvider==="google", status:acc.status||"trial", plan:normalizePlan(acc.plan)||"", planLabel:acc.plan?planLabel(acc.plan):"",
-      registeredAt:acc.registeredAt||0, activatedAt:acc.activatedAt||0, expiresAt:acc.expiresAt||0, trialDays:TRIAL_DAYS,
+      registeredAt:acc.registeredAt||0, activatedAt:acc.activatedAt||0, expiresAt:acc.expiresAt||0, trialDays:TRIAL_DAYS, trialUntil:+acc.trialUntil||0,
       valid:!!v.ok, trial:!!v.trial, daysLeft:v.daysLeft||0, reason:v.reason||"", deviceType:deviceType()};
   };
   window.__actCloudPeek=function(cb){
@@ -18965,7 +18974,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.177";
+  const APP_VERSION = "1.99.178";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -44638,7 +44647,7 @@ function planInfo(a){
     return {name:'تفعيل '+(a.planLabel||'')+'',state:left>0?'مفعّل':'منتهي',cls:left>0?'':'bad',days:left,pct:Math.max(3,Math.min(100,Math.round(left/total*100))),from:a.activatedAt,to:a.expiresAt};
   }
   if(a.trial||a.status==='trial'||!a.status){
-    var end=(a.registeredAt||now)+a.trialDays*DAY, l=Math.max(0,Math.ceil((end-now)/DAY));
+    var end=Math.max((a.registeredAt||now)+a.trialDays*DAY,+a.trialUntil||0), l=Math.max(0,Math.ceil((end-now)/DAY)); if(+a.trialUntil>(a.registeredAt||now)+a.trialDays*DAY) a={trialDays:Math.max(1,Math.ceil((end-(a.registeredAt||now))/DAY)),registeredAt:a.registeredAt};
     return {name:'نسخة تجريبية',state:l>0?'تجريبي':'انتهت التجربة',cls:l>0?'tr':'bad',days:l,pct:Math.max(3,Math.round(l/a.trialDays*100)),from:a.registeredAt,to:end};
   }
   if(a.status==='pending') return {name:'بانتظار التفعيل',state:'بانتظار موافقة الإدارة',cls:'tr',days:null,pct:0,from:a.registeredAt,to:0};
@@ -51131,6 +51140,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.178','15 كانون الأول 2026',[
+  ['🎁','تمديد الفترة التجريبية','يمكن للإدارة منح الزبون أياماً تجريبية إضافية، ويُفتح البرنامج عنده تلقائياً.']
+ ]],
  ['1.99.177','15 كانون الأول 2026',[
   ['🔢','الرقم الامتحاني منتظم','الدائرة في بداية البطاقة بمكان ثابت، وكل صف في المقعد المزدوج يبدأ من رقمه ١، والرقم الامتحاني اختياري.'],
   ['📄','الورقة ممتلئة','البطاقات تكبر تلقائياً لتملأ الورقة بلا فراغ في الأسفل.']
