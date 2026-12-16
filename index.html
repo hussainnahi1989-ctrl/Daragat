@@ -18974,7 +18974,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.178";
+  const APP_VERSION = "1.99.179";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -51140,6 +51140,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.179','16 كانون الأول 2026',[
+  ['📥','استيراد الإكسل كاملاً','ملفات الإكسل المحفوظة من بعض تطبيقات الهاتف والتابلت كانت تُقرأ ناقصة (طالب واحد فقط)؛ الآن تُقرأ كل الصفوف في استيراد القيود وكل استيرادات الإكسل.']
+ ]],
  ['1.99.178','15 كانون الأول 2026',[
   ['🎁','تمديد الفترة التجريبية','يمكن للإدارة منح الزبون أياماً تجريبية إضافية، ويُفتح البرنامج عنده تلقائياً.']
  ]],
@@ -61687,6 +61690,39 @@ function seatBtn(){ var box=document.querySelector('#view-exams .seating-config-
   var b=document.createElement('button'); b.className='material-btn secondary'; b.setAttribute('onclick','nbInvigFromSeating()'); b.textContent='📋 اعتماد لجدول المراقبة'; b.title='اعتماد هذا التوزيع لجدول المراقبة (القاعات والقطاعات وعدد الطلاب)'; box.appendChild(b); }
 if(typeof window.renderSeatingPlanner==='function'){ var os=window.renderSeatingPlanner; window.renderSeatingPlanner=function(){ var r=os.apply(this,arguments); try{ seatBtn(); }catch(e){} return r; }; try{ renderSeatingPlanner=window.renderSeatingPlanner; }catch(e){} }
 if(typeof window.restoreEntry==='function'){ var ore=window.restoreEntry; window.restoreEntry=function(entry){ closePop(); var r=ore.apply(this,arguments); try{ if(entry&&entry.id==='view-exams'&&entry.meta&&entry.meta.page==='invig'&&!(typeof authRole==='function'&&authRole()==='teacher')) render(); }catch(e){} return r; }; }
+})();
+</script>
+
+<script>
+/* 1.99.179: ملفات إكسل محفوظة من بعض تطبيقات الهاتف/التابلت تحمل «حدود ورقة» قديمة (مثلاً A1:D3 من القالب)
+   فكانت المكتبة تقرأ الصفوف داخل تلك الحدود فقط — فيظهر طالب واحد بدل المئات.
+   الحل: بعد قراءة أي ملف تُوسَّع حدود كل ورقة لتشمل كل الخلايا الموجودة فعلاً (توسيع فقط، لا تصغير أبداً). */
+(function(){
+  'use strict';
+  function fixWb(wb){
+    try{
+      var U=window.XLSX&&XLSX.utils; if(!wb||!wb.Sheets||!U) return wb;
+      Object.keys(wb.Sheets).forEach(function(sn){
+        var ws=wb.Sheets[sn]; if(!ws||Array.isArray(ws)) return;
+        var R=ws['!ref']?U.decode_range(ws['!ref']):null, mr=-1, mc=-1, nr=1e9, nc=1e9, any=false;
+        Object.keys(ws).forEach(function(k){ if(k.charAt(0)==='!') return; var a; try{ a=U.decode_cell(k); }catch(e){ return; } if(!a||a.r<0||a.c<0||isNaN(a.r)||isNaN(a.c)) return; any=true; if(a.r>mr) mr=a.r; if(a.c>mc) mc=a.c; if(a.r<nr) nr=a.r; if(a.c<nc) nc=a.c; });
+        if(!any) return;
+        if(!R){ ws['!ref']=U.encode_range({s:{r:nr,c:nc},e:{r:mr,c:mc}}); return; }
+        var ch=false; if(mr>R.e.r){ R.e.r=mr; ch=true; } if(mc>R.e.c){ R.e.c=mc; ch=true; } if(nr<R.s.r){ R.s.r=nr; ch=true; } if(nc<R.s.c){ R.s.c=nc; ch=true; }
+        if(ch) ws['!ref']=U.encode_range(R);
+      });
+    }catch(e){}
+    return wb;
+  }
+  window.nbXlsxFixRange=fixWb;
+  function install(){
+    try{ var X=window.XLSX; if(!X||typeof X.read!=='function'||X.read.__nbRangeFix) return;
+      var o=X.read, f=function(){ return fixWb(o.apply(this,arguments)); }; f.__nbRangeFix=1; X.read=f; }catch(e){}
+  }
+  install(); document.addEventListener('DOMContentLoaded',install); window.addEventListener('load',install);
+  var n=0, iv=setInterval(function(){ install(); if(++n>60) clearInterval(iv); },1000);   /* المكتبة قد تُستبدل بنسخة الإنترنت بعد التحميل */
+  document.addEventListener('change',function(e){ var t=e.target; if(t&&t.type==='file') install(); },true);   /* قبل أي استيراد */
+  document.addEventListener('click',function(e){ var t=e.target; if(t&&t.closest&&t.closest('input[type=file],label')) install(); },true);
 })();
 </script>
 
