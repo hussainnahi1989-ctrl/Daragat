@@ -18978,7 +18978,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.189";
+  const APP_VERSION = "1.99.190";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -22255,7 +22255,7 @@ var H = (function(){
     var tr = cfg.trusted[peer.devId];
     peer.state = 'ready';
     ensureRole();
-    peer.link.send({t: 'welcome', token: tr && tr.token, perm: peer.perm, host: hostName(), hostId: cfg.id, v: 1});
+    peer.link.send({t: 'welcome', token: tr && tr.token, perm: peer.perm, host: hostName(), hostId: cfg.id, v: 1, pro: (function(){ try{ return (typeof window.nbProOn === 'function' && window.nbProOn()) ? 1 : 0; }catch(e){ return 0; } })()});   /* 1.99.190 */
     var keys = {}, sums = peer.sums;
     KEYS.forEach(function(k){ if(!(k in shadow)) return; if(sums && sums[k] === Core.hashOf(shadow[k])) return; keys[k] = shadow[k]; });
     peer.link.send({t: 'snap', keys: keys, all: !sums});
@@ -22605,7 +22605,7 @@ var G = (function(){
         switch(m.t){
           case 'wait': setSt('waiting', 'بانتظار موافقة الجهاز الرئيسي على هذا الجهاز…'); break;
           case 'deny': done((function(){ var e5 = err(m.r === 'blocked' ? 'تم حظر هذا الجهاز من قِبل الجهاز الرئيسي.' : (m.r === 'teacher-code' ? 'هذا «رمز معلم» خاص بتطبيق الأستاذ. للجهاز الملحق اكتب «رمز الربط» الظاهر على جهاز المدرسة: الأجهزة الملحقة ← ربط جهاز جديد ← 🔑 إظهار رمز الربط.' : 'رفض الجهاز الرئيسي طلب الربط.')); e5.code = m.r || 'deny'; return e5; })()); try{ link.close('denied'); }catch(e){} break;
-          case 'welcome': pendingCfg = {token: m.token, perm: m.perm, hostName: m.host, hostId: m.hostId}; perm = m.perm || 'rw'; break;
+          case 'welcome': pendingCfg = {token: m.token, perm: m.perm, hostName: m.host, hostId: m.hostId}; perm = m.perm || 'rw'; if(m.pro === 0 || m.pro === 1){ try{ lsSet('nbGuestHostPro_v1', String(m.pro)); }catch(e){} } break;   /* 1.99.190 */
           case 'snap':
             if(first && !ensureBackup()){ done(err('أُلغي الربط.')); try{ link.close('cancel'); }catch(e){} return; }
             try{ if(H.isOn()) H.disable(); H.kickAll(); }catch(e){}
@@ -51231,6 +51231,10 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.190','17 كانون الأول 2026',[
+  ['🖥️','الجهاز الملحق','تظهر فيه نفس أقسام الجهاز الرئيسي (جدول المراقبة، البطاقة الوزارية، سجلات الاستلام…).'],
+  ['🎨','تطبيق الويندوز','ألوان الواجهة والموجز العام مطابقة للأجهزة الحديثة (توافق مع المتصفح الأقدم في تطبيق الويندوز).']
+ ]],
  ['1.99.189','17 كانون الأول 2026',[
   ['🛠️','بيانات الطلاب','إصلاح الكتابة في الخلايا بعد أول حفظ (رقم الهاتف وغيره) في الصفوف الوزارية، وثبات ترتيب الأعمدة.'],
   ['👁️','جدول توزيع المراقبة','ترويسة أصغر وأسطر أقل ارتفاعاً — أسطر أكثر في الورقة.'],
@@ -57556,7 +57560,9 @@ function trial(){ try{ var i=window.__actGetInfo&&window.__actGetInfo(); return 
 function timed(){ try{ var i=window.__actGetInfo&&window.__actGetInfo(); if(!i||!i.valid||i.trial) return false; if(i.status!=='approved') return false;
   var p=String(i.plan||'').toLowerCase().trim(); if(!p||p==='guest') return false;
   if(p==='permanent'||p==='lifetime'||p==='forever'||p==='دائم') return false; return true; }catch(e){ return false; } }
-function on(){ return unlocked()||trial()||timed(); }
+/* 1.99.190: الجهاز الملحق يأخذ حالة الجهاز الرئيسي */
+function guestPro(){ try{ var i=window.__actGetInfo&&window.__actGetInfo(); return !!(i&&i.plan==='guest'&&localStorage.getItem('nbGuestHostPro_v1')==='1'); }catch(e){ return false; } }
+function on(){ return unlocked()||trial()||timed()||guestPro(); }
 window.nbProOn=on;
 function isLockedFn(name){ return FN.indexOf(name)>=0; }
 var SEL=FN.map(function(f){ return '[onclick*="'+f+'"]'; }).join(',');
@@ -63825,6 +63831,59 @@ if(typeof window.dashMenuItems==='function'){
 var T=0; function later(){ clearTimeout(T); T=setTimeout(function(){ try{ run(); }catch(e){} },60); }
 try{ new MutationObserver(later).observe(document.body,{childList:true,subtree:true}); }catch(e){}
 setTimeout(later,800); setTimeout(later,3000);
+})();
+</script>
+
+<script>
+/* 1.99.190: توافق المتصفحات القديمة (تطبيق الويندوز Electron 22 / Chrome 108 وبعض أجهزة أندرويد القديمة) مع color-mix().
+   هذه المتصفحات لا تفهم color-mix فتُسقط القاعدة كلها (بطاقات الموجز العام تصبح شفافة، الأيقونات باهتة…).
+   يعمل فقط حيث لا يدعم المتصفح color-mix: يستبدلها في أوراق الأنماط بلون محسوب مكافئ. المتصفحات الحديثة لا يتغير فيها شيء. */
+(function(){
+'use strict';
+if(window.__nbCM190) return; window.__nbCM190=1;
+var ok=false; try{ ok=!!(window.CSS&&CSS.supports&&CSS.supports('color','color-mix(in srgb, red 50%, blue)')); }catch(e){}
+if(ok&&!window.__nbForceCM) return;
+var cx=null; try{ cx=document.createElement('canvas').getContext('2d'); }catch(e){}
+function parse(c){ c=String(c||'').trim(); if(!c) return null; if(/^transparent$/i.test(c)) return [0,0,0,0]; if(/var\(|currentcolor|inherit/i.test(c)||!cx) return null;
+  cx.fillStyle='#010203'; cx.fillStyle=c; var v=cx.fillStyle; if(v==='#010203'&&!/^#010203$/i.test(c)) return null;
+  var m=/^#([0-9a-f]{6})$/i.exec(v); if(m){ var n=parseInt(m[1],16); return [n>>16&255,n>>8&255,n&255,1]; }
+  m=/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/.exec(v); if(m) return [+m[1],+m[2],+m[3],m[4]==null?1:+m[4]]; return null; }
+function split(s){ var out=[], d=0, b=0; for(var i=0;i<s.length;i++){ var ch=s[i]; if(ch==='(') d++; else if(ch===')') d--; else if(ch===','&&!d){ out.push(s.slice(b,i)); b=i+1; } } out.push(s.slice(b)); return out.map(function(x){ return x.trim(); }); }
+function part(s){ var m=/^([\s\S]*?)\s+(-?[\d.]+)%$/.exec(s); if(m) return {c:m[1].trim(),p:+m[2]}; m=/^(-?[\d.]+)%\s+([\s\S]+)$/.exec(s); if(m) return {c:m[2].trim(),p:+m[1]}; return {c:s.trim(),p:null}; }
+function mix(args){
+  var a=split(args); if(a.length<3) return null; var A=part(a[1]), B=part(a[2]);
+  var pa=A.p, pb=B.p; if(pa==null&&pb==null){ pa=50; pb=50; } else if(pa==null) pa=100-pb; else if(pb==null) pb=100-pa;
+  var tot=pa+pb; if(tot<=0) return 'transparent'; var wa=pa/tot, wb=pb/tot, am=Math.min(1,tot/100);
+  var ca=parse(A.c), cb=parse(B.c);
+  if(ca&&cb){ var al=ca[3]*wa+cb[3]*wb; if(al<=0) return 'transparent';
+    var r=(ca[0]*ca[3]*wa+cb[0]*cb[3]*wb)/al, g=(ca[1]*ca[3]*wa+cb[1]*cb[3]*wb)/al, bl=(ca[2]*ca[3]*wa+cb[2]*cb[3]*wb)/al;
+    return 'rgba('+Math.round(r)+','+Math.round(g)+','+Math.round(bl)+','+(+(al*am).toFixed(3))+')'; }
+  /* أحد الطرفين متغير (var): أقرب مكافئ بلا حساب */
+  var tA=ca&&ca[3]===0, tB=cb&&cb[3]===0;
+  if(tB) return wa>=0.35?A.c:'transparent'; if(tA) return wb>=0.35?B.c:'transparent';
+  if(!ca&&cb) return wa>=0.3?A.c:B.c; if(ca&&!cb) return wb>=0.3?B.c:A.c;
+  return wa>=wb?A.c:B.c;
+}
+function fix(css){
+  if(css.indexOf('color-mix(')<0) return css;
+  var out='', i=0, guard=0;
+  while(guard++<20000){ var k=css.indexOf('color-mix(',i); if(k<0){ out+=css.slice(i); break; }
+    var d=0, j=k+9; for(;j<css.length;j++){ if(css[j]==='(') d++; else if(css[j]===')'){ d--; if(!d) break; } }
+    if(j>=css.length){ out+=css.slice(i); break; }
+    var inner=fix(css.slice(k+10,j)), r=mix(inner);
+    out+=css.slice(i,k)+(r==null?'transparent':r); i=j+1; }
+  return out;
+}
+function doStyle(st){ try{ var t=st.textContent; if(t&&t.indexOf('color-mix(')>=0){ var f=fix(t); if(f!==t) st.textContent=f; } }catch(e){} }
+function doEl(el){ try{ var s=el.getAttribute('style'); if(s&&s.indexOf('color-mix(')>=0) el.setAttribute('style',fix(s)); }catch(e){} }
+function all(){ [].forEach.call(document.querySelectorAll('style'),doStyle); [].forEach.call(document.querySelectorAll('[style*="color-mix("]'),doEl); }
+window.__nbCMfix=fix;
+all();
+try{ new MutationObserver(function(ms){ for(var i=0;i<ms.length;i++){ var m=ms[i], t=m.target;
+    if(m.type==='attributes'){ if(t.nodeType===1) doEl(t); continue; }
+    if(t&&t.tagName==='STYLE'){ doStyle(t); continue; }
+    for(var j=0;j<m.addedNodes.length;j++){ var n=m.addedNodes[j]; if(n.nodeType!==1) continue; if(n.tagName==='STYLE') doStyle(n); else { if(n.getAttribute&&n.getAttribute('style')) doEl(n); if(n.querySelectorAll){ [].forEach.call(n.querySelectorAll('style'),doStyle); [].forEach.call(n.querySelectorAll('[style*="color-mix("]'),doEl); } } } } })
+  .observe(document.documentElement,{childList:true,subtree:true,characterData:false,attributes:true,attributeFilter:['style']}); }catch(e){}
 })();
 </script>
 
