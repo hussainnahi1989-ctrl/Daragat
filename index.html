@@ -18978,7 +18978,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.188";
+  const APP_VERSION = "1.99.189";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -22401,6 +22401,12 @@ var H = (function(){
   }
   function onTeacherHello(peer, m, id, name){
     var isChat = !!m.chat && /#chat$/.test(id), baseId = isChat ? id.replace(/#chat$/, '') : id;   /* nb-v1.49: رابط المراسلة الدائم من تطبيق الأستاذ */
+    if(m.att){   /* 1.99.189: رابط مسح الحضور بالباركود — جهاز معروف فقط، بلا قوائم ولا تغيير في الثقة */
+      var bA = id.replace(/#att$/, ''), trA = cfg.trusted[bA], UA = window.__UST, tA = (UA && trA && trA.role === 'teacher' && m.token && trA.token === m.token) ? UA.get(trA.teacherId) : null;
+      if(!tA){ peer.link.send({t: 'deny', r: 'unknown'}); setTimeout(function(){ peer.link.close('kicked'); }, 400); return; }
+      peer.state = 'teacher'; peer.teacherId = trA.teacherId; peer.perm = 'att'; peer.attOnly = true;
+      peer.link.send({t: 'twelcome', att: 1, hostId: cfg.id, teacher: {id: tA.id, name: tA.name}}); return;
+    }
     var U = window.__UST, tr = cfg.trusted[baseId], tid = null;
     if(peer.preTeacher) tid = peer.preTeacher;
     else if(tr && tr.role === 'teacher' && m.token && tr.token === m.token) tid = tr.teacherId;
@@ -22428,6 +22434,13 @@ var H = (function(){
     emit();
   }
   function onTeacherMsg(peer, m){
+    if(m && m.t === 'tatt'){   /* 1.99.189: مسح الحضور عبر الواي فاي — يعمل فقط إن كان الربط أونلاين مفعّلاً */
+      var rA = {ok: 0, err: 'cloud-off'}, onA = false; try{ var ci = CL.info(); onA = !!(ci && ci.on); }catch(e){}
+      if(onA && window.nbAttHost){ try{ var UA2 = window.__UST; rA = window.nbAttHost({q: m.q}, function(){ return UA2 ? UA2.get(peer.teacherId) : null; }); }catch(e){ rA = {ok: 0, err: 'bad'}; } }
+      try{ peer.link.send({t: 'tattr', id: m.id || '', r: rA}); }catch(e){}
+      return;
+    }
+    if(peer && peer.attOnly){ if(m && m.t === 'bye') try{ peer.link.close('bye'); }catch(e){} return; }
     if(m && typeof m.t === 'string' && /^(chat|call):/.test(m.t)){ try{ if(window.__nbChatH) window.__nbChatH.onMsg(peer.teacherId, m, function(x){ try{ peer.link.send(x); }catch(e){} }, peer.pid); }catch(e){} return; }
     var U = window.__UST; if(!U) return;
     if(m.t === 'tpush'){
@@ -22961,7 +22974,32 @@ var T = (function(){
     link.send({t: 'hello', v: 1, role: 'teacher', chat: true, id: deviceId() + '#chat', name: o.name || 'تطبيق الأستاذ', token: o.token || null});
     return {send: function(x){ if(!closed) link.send(x); }, close: function(){ if(closed) return; try{ link.send({t: 'bye'}); }catch(e){} setTimeout(function(){ try{ link.close('bye'); }catch(e){} }, 300); }, pc: pc, alive: function(){ return !closed; }};
   }
-  return {session: session, live: live, busy: function(){ return busy; }};
+  /* 1.99.189: مسح الحضور بالباركود عبر واي فاي المدرسة — رابط قصير: hello(att) ← twelcome ← tatt ← tattr ثم يُغلق */
+  async function attLan(o){
+    var n = window.DaragatNative;
+    if(!n || typeof n.dlsSignal !== 'function' || !o.hostId) throw terr('no-native');
+    var pc = newPC(), dc = pc.createDataChannel('dls');
+    await pc.setLocalDescription(await pc.createOffer()); await waitIce(pc, 2000);
+    var r = null;
+    try{ r = await n.dlsSignal(o.hostId, packText('o', pc.localDescription), o.ms || 9000, o.hint || '', ''); }catch(e){ r = null; }
+    if(typeof r !== 'string' || r.indexOf('DLS1.') < 0){ try{ pc.close(); }catch(e){} throw terr('no-answer'); }
+    await pc.setRemoteDescription(unpackText(r, 'a'));
+    var LA = await openOrRelay(pc, dc, o.hostId, o.hint || '', '');
+    if(LA.fail) throw terr('no-open');
+    pc = LA.pc; dc = LA.dc;
+    return await new Promise(function(resolve, reject){
+      var link = null, done = false, qid = rid(8);
+      var to = setTimeout(function(){ fin(terr('timeout')); }, 9000);
+      function fin(e, v){ if(done) return; done = true; clearTimeout(to); try{ link.send({t: 'bye'}); }catch(x){} setTimeout(function(){ try{ link.close('bye'); }catch(x){} }, 300); if(e) reject(e); else resolve(v); }
+      link = new Link(pc, dc, function(m){
+        if(m.t === 'deny'){ var e3 = terr('deny'); e3.code = m.r || 'unknown'; return fin(e3); }
+        if(m.t === 'twelcome'){ link.send({t: 'tatt', id: qid, q: o.q}); return; }
+        if(m.t === 'tattr'){ return fin(null, m.r || {ok: 0, err: 'bad'}); }
+      }, function(why){ fin(terr('closed')); }, {});
+      link.send({t: 'hello', v: 1, role: 'teacher', att: 1, id: deviceId() + '#att', name: o.name || 'تطبيق الأستاذ', token: o.token || null});
+    });
+  }
+  return {session: session, live: live, attLan: attLan, busy: function(){ return busy; }};
 })();
 
 /* ================================================================= UI */
@@ -46951,7 +46989,7 @@ document.addEventListener('click',function(e){
 var ICSS='#studentsBody td.nb-ie{cursor:text;transition:background .15s}#studentsBody td.nb-ie:hover{background:rgba(30,136,229,.08)!important;box-shadow:inset 0 0 0 1.5px rgba(30,136,229,.45)}#studentsBody td.nb-ie-ok{background:rgba(46,125,50,.16)!important}'+
  '#studentsBody .nb-ie-in{width:100%;min-width:90px;box-sizing:border-box;border:2px solid #1e88e5;border-radius:8px;padding:6px 8px;font:inherit;font-weight:800;background:#fff;color:#111}';
 var ist=document.createElement('style'); ist.textContent=ICSS; document.head.appendChild(ist);
-if(typeof window.renderStudentRows==='function') window.renderStudentRows=(function(o){ return function(){ var r=o.apply(this,arguments); try{ decorate(); }catch(e){} return r; }; })(window.renderStudentRows);
+if(typeof window.renderStudentRows==='function') window.renderStudentRows=(function(o){ return function(){ var r=o.apply(this,arguments); try{ if(window.nbExnColSync) window.nbExnColSync(); }catch(e){} try{ decorate(); }catch(e){} return r; }; })(window.renderStudentRows);   /* 1.99.189 */
 
 /* ---------------- (3) مرشد لكل شعبة ---------------- */
 if(typeof window.settingsGradeGuideFields==='function'){
@@ -51193,6 +51231,12 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.189','17 كانون الأول 2026',[
+  ['🛠️','بيانات الطلاب','إصلاح الكتابة في الخلايا بعد أول حفظ (رقم الهاتف وغيره) في الصفوف الوزارية، وثبات ترتيب الأعمدة.'],
+  ['👁️','جدول توزيع المراقبة','ترويسة أصغر وأسطر أقل ارتفاعاً — أسطر أكثر في الورقة.'],
+  ['📶','الحضور بالباركود عبر الواي فاي','داخل المدرسة يُسجَّل المسح عبر واي فاي المدرسة أولاً (للمفعّل لهم الربط أونلاين) — أخف على السيرفر.'],
+  ['🏷️','أسماء الأقسام','شؤون الملاك، غيابات الطلاب/التلاميذ، قيود الطلاب/التلاميذ.']
+ ]],
  ['1.99.188','17 كانون الأول 2026',[
   ['💤','سكون اتصال الربط أونلاين','البرنامج الرئيسي يقطع اتصاله بالإنترنت بعد ٣٠ دقيقة بلا استعمال ويعود فوراً عند أول لمسة — ودرجات المعلمين أثناء ذلك تُحفظ وتصل عند العودة.']
  ]],
@@ -56883,6 +56927,7 @@ function addExamCol(){
     if(reg) reg.parentNode.insertBefore(td,reg.nextSibling); else { var c=tr.cells[1]; if(c) c.parentNode.insertBefore(td,c.nextSibling); }
   });
 }
+window.nbExnColSync=function(){ try{ addExamCol(); }catch(e){} };   /* 1.99.189 */
 function setExn(inp){
   var ins=[].slice.call(document.querySelectorAll('#studentsBody input.nbexn-in')), i=ins.indexOf(inp), hit=findStudent(inp.getAttribute('data-exn')); if(!hit) return;
   var v=west(norm(inp.value)).replace(/\s+/g,'').replace(/[^0-9A-Za-z\-\/]/g,'');
@@ -61479,14 +61524,16 @@ var MAXR=12;
 /* 1.99.175: ارتفاع كل صف حسب محتواه (خط ١٤) وتوزيع الصفوف على الصفحات بلا قص */
 function ivLines(html,w){ var s=String(html||'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').replace(/&[a-z#0-9]+;/gi,'x'); return s.split('\n').reduce(function(a,l){ l=l.trim(); return a+(l?Math.max(1,Math.ceil(l.length*2.5/Math.max(8,w-2))):0); },0); }
 function ivRowH(r){
-  if(r.blank) return 16;
+  if(r.blank) return 12.5;
   var W=176, n=(String(r.cnt||'').match(/class="it"/g)||[]).length, L=Math.max(ivLines(r.day,W*.12),ivLines(r.subj,W*.15),ivLines(r.cls,W*.12),n+(n>1?1:0),(r.t||[]).reduce(function(a,s){ return a+ivLines(esc(s),W*.23); },0),2);
-  return Math.max(15,L*6.4+2.4);
+  return Math.max(12.5,L*5.7+1.6);   /* 1.99.189: أسطر أقل ارتفاعاً */
 }
 function pagesFor(A,x,edit,blank){
-  var I=ST(), rows=rowsFor(x,edit,blank), chunks=[], th=thm(), BUD=172, cur=[], used=0;
-  rows.forEach(function(r){ r._h=ivRowH(r); if(cur.length&&(used+r._h>BUD||cur.length>=14)){ chunks.push(cur); cur=[]; used=0; } cur.push(r); used+=r._h; });
+  var I=ST(), rows=rowsFor(x,edit,blank), chunks=[], th=thm(), BUD=184, cur=[], used=0;   /* 1.99.189: مساحة أكبر للجدول */
+  rows.forEach(function(r){ r._h=ivRowH(r); if(cur.length&&(used+r._h>BUD||cur.length>=18)){ chunks.push(cur); cur=[]; used=0; } cur.push(r); used+=r._h; });
   if(cur.length) chunks.push(cur); while(chunks.length>1&&chunks[chunks.length-1].every(function(r){ return r.blank; })) chunks.pop(); if(!chunks.length) chunks=[[]];
+  /* 1.99.189: الصفحة التي فيها أسطر فارغة تُكمَّل بأسطر فارغة حتى نهاية مساحتها */
+  if(!edit) chunks.forEach(function(ch){ if(!ch.some(function(r){ return r.blank; })) return; var u=ch.reduce(function(a,r){ return a+(r._h||12.5); },0); while(u+12.5<=BUD&&ch.length<18){ ch.push({blank:1,_h:12.5}); u+=12.5; } });
   var boss=''; try{ boss=APP.school.principal||''; }catch(e){}
   var vars=''; if(edit){ try{ var v=examThemeVars(th); vars=' style="--list-dark:'+v[0]+';--list-mid:'+v[1]+';--list-accent:'+v[2]+';--list-row:'+v[3]+'"'; }catch(e){} }
   var ph=function(t){ return edit?'<span class="nbiv-ph">'+t+'</span>':''; };
@@ -61530,7 +61577,13 @@ var PCSS='.nbiv-pg{position:relative;width:194mm;height:279mm;box-sizing:border-
  '.nbiv-nums .hall-number-box span{font-size:16px!important}.nbiv-nums .hall-number-box strong{font-size:24px!important}'+
  '.nbiv-t th{height:13mm;font-size:18.6px;line-height:1.15;padding:.5mm}.nbiv-t td{font-size:18.6px;line-height:1.3;padding:.6mm .9mm}'+
  '.nbiv-t td.d b,.nbiv-t td small,.nbiv-t td.c{font-size:18.6px}.nbiv-t td small{opacity:.8}.nbiv-cn{flex-direction:column;align-items:center;gap:.3mm}.nbiv-cn>.it{flex-direction:row!important;gap:1.4mm;align-items:baseline;white-space:nowrap}.nbiv-tt{white-space:nowrap}.nbiv-cn>.it>i,.nbiv-cn>.it>b,.nbiv-tt{font-size:18.6px}.nbiv-tt{opacity:.85}'+
- '.nbiv-sig{font-size:18.6px;padding:0 0 9mm;gap:1.6mm}.nbiv-sig b{font-size:18.6px}';
+ '.nbiv-sig{font-size:18.6px;padding:0 0 9mm;gap:1.6mm}.nbiv-sig b{font-size:18.6px}'+
+ /* 1.99.189: ترويسة أصغر وأسطر أقل ارتفاعاً — نفس الخطوط والتخطيط */
+ '.nbiv-pg .nbiv-head{grid-template-columns:19mm 1fr 44mm!important;min-height:20mm!important;margin:0 0 1.6mm!important;padding:1.6mm 4mm!important}.nbiv-pg .nbiv-head .hall-school-logo{width:17mm;height:17mm}'+
+ '.nbiv-pg .nbiv-head .hall-title-center h2{font-size:22px;margin:0!important;line-height:1.2}.nbiv-pg .nbiv-head .hall-title-center p{line-height:1.2;margin:.4mm 0 0!important}.nbiv-pg .nbiv-head .hall-school-name{line-height:1.2}'+
+ '.nbiv-nums .hall-number-box{padding:1.2mm 1mm!important}.nbiv-nums .hall-number-box strong{font-size:21px!important;line-height:1.15}'+
+ '.nbiv-pg .nbiv-strip{margin:0 0 1.8mm!important;padding:1mm 3mm!important;line-height:1.25}'+
+ '.nbiv-t th{height:10.5mm;line-height:1.1}.nbiv-t td{line-height:1.15;padding:.3mm .9mm}';
 
 /* ---------- الواجهة ---------- */
 var UCSS='.nbiv-ui{direction:rtl}.nbiv-card{background:var(--surface,#fff);border:1px solid rgba(0,0,0,.09);border-radius:16px;padding:14px;margin:0 0 12px;box-shadow:0 2px 10px rgba(0,0,0,.05)}'+
@@ -63465,7 +63518,7 @@ function cy(str,seed){ var h1=0xdeadbeef^seed, h2=0x41c6ce57^seed; for(var i=0,c
 function sig(sec,k,date,w){ return (cy(sec+'|'+k+'|'+date+'|'+w,7).toString(36)+cy(k+'#'+w+'#'+sec+'#'+date,31).toString(36)).slice(0,14); }
 function parse(t){ var a=String(t||'').trim().split('|'); if(a.length!==5||a[0]!==PFX||!/^(i|o)$/.test(a[1])||!/^\d{8}$/.test(a[2])||!/^\d+$/.test(a[3])||!/^[0-9a-z]{6,16}$/.test(a[4])) return null;
   return {k:a[1],date:a[2].slice(0,4)+'-'+a[2].slice(4,6)+'-'+a[2].slice(6),w:+a[3],s:a[4]}; }
-function nrm(s){ return String(s||'').replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/^(?:\s*(?:الاستاذه|الاستاذ|الست|ست|م\.|د\.|المعلمه|المعلم|المدرسه|المدرس)\s+)+/,'').replace(/\s+/g,' ').trim(); }
+function nrm(s){ return String(s||'').replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/^(?:\s*(?:الاستاذه|الاستاذ|الست|ست|ا\.|ا\s*\/|م\.|د\.|المعلمه|المعلم|المدرسه|المدرس)\s*)+/,'').replace(/\s+/g,' ').trim(); }
 
 /* ======================= جهاز المدرسة ======================= */
 if(!TEACHER){
@@ -63642,12 +63695,21 @@ function tOpen(hostId){
     var dev=''; try{ dev=localStorage.getItem('daragat_lan_dev_v1')||''; }catch(e){}
     var CL=window.__nbCloud; if(!CL||!dev){ show(false,'تعذر التسجيل','',[ERR.unknown]); return; }
     var w=document.createElement('div'); w.className='st'; w.innerHTML='<span class="u-spin"></span> جارٍ التسجيل…'; bd.appendChild(w);
-    CL.ask(sc.cloud,{op:'tatt',id:dev,token:sc.token,q:String(txt).slice(0,120)},25000).then(function(r){
+    /* 1.99.189: داخل المدرسة عبر الواي فاي أولاً (بلا استهلاك للسيرفر)، وإن لم يصل فعبر الإنترنت */
+    var q=String(txt).slice(0,120), DT=window.__DLS&&window.__DLS.T, nat=window.DaragatNative;
+    function viaCloud(){ return CL.ask(sc.cloud,{op:'tatt',id:dev,token:sc.token,q:q},25000); }
+    var pr=viaCloud;
+    if(DT&&typeof DT.attLan==='function'&&nat&&typeof nat.dlsSignal==='function'&&sc.hostId){
+      pr=function(){ return new Promise(function(res,rej){ var fin=false, t=setTimeout(function(){ if(!fin){ fin=true; rej(new Error('lan-timeout')); } },8000);
+          DT.attLan({hostId:sc.hostId,hint:[sc.hint||''].concat(sc.hints||[]).filter(Boolean).join(','),token:sc.token,name:(D.me&&D.me.name)||'تطبيق الأستاذ',q:q}).then(function(r){ if(!fin){ fin=true; clearTimeout(t); if(r&&typeof r==='object') try{ r.__lan=1; }catch(e){} res(r); } },function(e){ if(!fin){ fin=true; clearTimeout(t); rej(e); } }); })
+        .catch(function(){ return viaCloud(); }); };
+    }
+    pr().then(function(r){
       w.remove();
       if(!r||!r.ok){ show(false,'لم يُسجَّل','',[ERR[r&&r.err]||ERR.unreach]); return; }
       var L=tlog(), day=L[r.date||dkey()]=L[r.date||dkey()]||{}, x=day[hostId]=day[hostId]||{}; if(r.in) x.in=r.in; if(r.out) x.out=r.out; tsave(L);
       var IN=r.kind==='in', d=new Date(); var dd=''; try{ dd=arabicDayName(dkey())+' — '; }catch(e){}
-      show(true,r.dup?(IN?'حضورك مسجّل مسبقاً':'انصرافك مسجّل مسبقاً'):(IN?'تم تسجيل حضورك':'تم تسجيل انصرافك'),hm12(r.time),[dd+ar(dkey(d).split('-').reverse().join('/')),'🏫 '+esc(sc.name||'المدرسة')].concat(r.linked?[]:['<small>تنبيه: اسمك غير مطابق لاسمك في الملاك — أبلغ الإدارة.</small>']),IN?'#2e7d32':'#e65100');
+      show(true,r.dup?(IN?'حضورك مسجّل مسبقاً':'انصرافك مسجّل مسبقاً'):(IN?'تم تسجيل حضورك':'تم تسجيل انصرافك'),hm12(r.time),[dd+ar(dkey(d).split('-').reverse().join('/')),'🏫 '+esc(sc.name||'المدرسة')+(r.__lan?' · 📶 عبر واي فاي المدرسة':'')].concat(r.linked?[]:['<small>تنبيه: اسمك غير مطابق لاسمك في الملاك — أبلغ الإدارة.</small>']),IN?'#2e7d32':'#e65100');
       status();
       try{ if(window.__ustRender) window.__ustRender(); }catch(e){}
     },function(e){ w.remove(); show(false,'لم يُسجَّل','',[ERR[e&&e.code]||ERR.unreach]); });
@@ -63705,6 +63767,64 @@ function run(){
 var T=0; function later(){ clearTimeout(T); T=setTimeout(function(){ try{ run(); }catch(e){} },40); }
 try{ new MutationObserver(function(ms){ for(var i=0;i<ms.length;i++){ var t=ms[i].target; if(t&&t.id&&/^view-(staff|exams|attendance|schoollogs|records)$/.test(t.id)){ later(); return; } if(t&&t.closest&&t.closest('#view-staff,#view-exams,#view-attendance,#view-schoollogs,#view-records')){ later(); return; } } }).observe(document.body,{childList:true,subtree:true}); }catch(e){}
 setTimeout(later,1200);
+})();
+</script>
+
+<script>
+/* 1.99.189: جدول بيانات الطلاب — مطابقة ترتيب خلايا كل صف لترتيب رؤوس الأعمدة بعد كل رسم
+   (بعض الأعمدة الإضافية كانت تُدرج بموضع محسوب قبل اكتمال الصف فتنزاح بعد أول حفظ: الجنس/سنوات الرسوب/العمر). نقل خلايا فقط — لا بيانات. */
+(function(){
+'use strict';
+if(window.__nb189al) return; window.__nb189al=1;
+if(/[?&]app=teacher/.test(location.search)) return;
+var MAP={'nbpg-h':'nbpg-cell','nbexn-th':'nbexn-cell','nb-fy-h':'nb-fy-cell','nb-ps-h':'nb-ps-cell','nb157-gh':'nb157-gc','nb189-nt-h':'nb189-nt-cell'};
+var TDK=Object.keys(MAP).map(function(k){ return MAP[k]; });
+function keyTh(th){ for(var k in MAP) if(th.classList.contains(k)) return MAP[k]; return ''; }
+function keyTd(td){ for(var i=0;i<TDK.length;i++) if(td.classList.contains(TDK[i])) return TDK[i]; return ''; }
+function align(){
+  var body=document.getElementById('studentsBody'), table=body&&body.closest('table'); if(!table||!table.tHead||!table.tHead.rows[0]) return;
+  var ths=[].slice.call(table.tHead.rows[0].cells), hk=ths.map(keyTh), nBase=hk.filter(function(k){ return !k; }).length;
+  [].forEach.call(body.rows,function(tr){
+    var tds=[].slice.call(tr.cells); if(tds.length!==ths.length) return;
+    if(tds.some(function(td){ return td.colSpan>1; })) return;
+    var sp={}, base=[]; tds.forEach(function(td){ var k=keyTd(td); if(k&&!sp[k]) sp[k]=td; else base.push(td); });
+    if(base.length!==nBase) return;
+    var bi=0, want=hk.map(function(k){ return k?sp[k]:base[bi++]; });
+    if(want.some(function(x){ return !x; })) return;
+    if(want.every(function(x,i){ return x===tds[i]; })) return;
+    want.forEach(function(td){ tr.appendChild(td); });
+  });
+}
+window.nbStudentsAlign=align;
+if(typeof window.renderStudentRows==='function'){ window.renderStudentRows=(function(o){ return function(){ var r=o.apply(this,arguments); try{ align(); }catch(e){} return r; }; })(window.renderStudentRows); }
+})();
+</script>
+
+<script>
+/* 1.99.189: أسماء الأقسام — «الملاك» ← «شؤون الملاك»، «الغياب» ← «غيابات الطلاب/التلاميذ»، «القيود» ← «قيود الطلاب/التلاميذ» (نص العرض فقط) */
+(function(){
+'use strict';
+if(window.__nb189ren) return; window.__nb189ren=1;
+if(/[?&]app=teacher/.test(location.search)) return;
+function W(){ try{ return currentStage()==='elementary'?'التلاميذ':'الطلاب'; }catch(e){ return 'الطلاب'; } }
+function L(){ var w=W(); return [['openStaffModule()','الملاك','شؤون الملاك','view-staff'],['openAttendanceModule()','الغياب','غيابات '+w,'view-attendance'],['openRecordsModule()','القيود','قيود '+w,'view-records']]; }
+function fixText(root,from,to){
+  var tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null), n, hit=[];
+  while((n=tw.nextNode())){ var v=n.nodeValue, t=v.trim(); if(t===from||(/^غيابات |^قيود /.test(to)&&/^(غيابات|قيود) (الطلاب|التلاميذ)$/.test(t)&&t!==to&&t.split(' ')[0]===to.split(' ')[0])) hit.push(n); }
+  hit.forEach(function(x){ x.nodeValue=x.nodeValue.replace(x.nodeValue.trim(),to); });
+}
+function run(){
+  L().forEach(function(r){
+    [].forEach.call(document.querySelectorAll('[onclick*="'+r[0]+'"]'),function(el){ if(el.closest('.module-shell')) return; fixText(el,r[1],r[2]); });
+    var v=document.getElementById(r[3]); if(v){ var h=v.querySelector('.module-head h2'); if(h){ var t=h.textContent.trim(); if(t===r[1]||(/^(غيابات|قيود) (الطلاب|التلاميذ)$/.test(t)&&t!==r[2]&&r[2].indexOf(t.split(' ')[0])===0)) h.textContent=r[2]; } }
+  });
+}
+if(typeof window.dashMenuItems==='function'){
+  window.dashMenuItems=(function(o){ return function(){ var a=o.apply(this,arguments); try{ if(Array.isArray(a)) L().forEach(function(r){ a.forEach(function(x){ if(x&&x[3]===r[0]&&x[1]===r[1]) x[1]=r[2]; }); }); }catch(e){} return a; }; })(window.dashMenuItems);
+}
+var T=0; function later(){ clearTimeout(T); T=setTimeout(function(){ try{ run(); }catch(e){} },60); }
+try{ new MutationObserver(later).observe(document.body,{childList:true,subtree:true}); }catch(e){}
+setTimeout(later,800); setTimeout(later,3000);
 })();
 </script>
 
