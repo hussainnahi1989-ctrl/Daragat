@@ -13412,13 +13412,41 @@ function renderMonthlyExamSchedule(){
     '<div class="mat-field"><label>العام الدراسي</label><select id="monthlyAcademicYear">'+seatingAcademicYearOptions(state.academicYear||'2025 / 2026')+'</select></div>'+
     '<div class="mat-field"><label>تاريخ بداية الامتحان</label><input id="monthlyStartDate" type="date" value="'+escapeHtml(state.startDate)+'"></div>'+
     '<div class="mat-field"><label>عدد أيام الامتحان</label><select id="monthlyDays">'+seatingNumberOptions(1,20,state.days||7)+'</select></div>'+
+    (currentStage()==='elementary'?'<div class="mat-field"><label>جدول الصفوف الأولى (الأول–الرابع)</label><select id="monthlyPerSection" onchange="generateMonthlyExamSchedule()"><option value="no"'+(!state.perSection?' selected':'')+'>جدول واحد لكل الصف</option><option value="yes"'+(state.perSection?' selected':'')+'>حقل لكل شعبة</option></select></div>':'')+
     '<div class="mat-field"><label>أيام السبت</label><select id="monthlySkipSaturday" onchange="generateMonthlyExamSchedule()"><option value="include"'+(!state.skipSaturday?' selected':'')+'>إدراج يوم السبت</option><option value="skip"'+(state.skipSaturday?' selected':'')+'>تجاوز يوم السبت</option></select></div>'+
     '</div><div class="transfer-note" style="margin-top:13px;margin-bottom:0">يوم الجمعة مستثنى تلقائيًا من الجدول. يمكنك اختيار إدراج يوم السبت أو تجاوزه.</div><div class="monthly-grades"><strong>الصفوف المشمولة بالامتحان</strong><div class="monthly-grade-options">'+gradeOptions+'</div></div><div class="monthly-actions"><button class="material-btn secondary" onclick="printMonthlyExamSchedule(\'portrait\')">🖨️ عمودي</button><button class="material-btn secondary" onclick="printMonthlyExamSchedule(\'landscape\')">🖨️ أفقي</button><button class="material-btn purple" onclick="generateMonthlyExamSchedule()">⚙️ إنشاء الجدول</button></div></div><div id="monthlyScheduleOutput"></div></div>';
   if(state.rows&&state.rows.length)renderMonthlyScheduleTable();else document.getElementById('monthlyScheduleOutput').innerHTML='<div class="monthly-table-surface monthly-empty">حدد الخيارات ثم اضغط إنشاء الجدول.</div>';
 }
+/* 1.99.197: أعمدة الجدول — عند خيار «حقل لكل شعبة» تُقسَّم الصفوف من الأول إلى الرابع الابتدائي إلى شعبها؛ المفتاح «الصف@@الشعبة» ولا يمس بيانات الصف القديمة */
+function monthlyPerSectionGrade(g){ try{ return currentStage()==='elementary'&&/^(الأول|الثاني|الثالث|الرابع)$/.test(String(g||'').replace(/^\s*الصف\s+/,'').trim()); }catch(e){ return false; } }
+function monthlyCols(state){
+  const out=[], per=!!(state&&state.perSection);
+  ((state&&state.includedGrades)||[]).forEach(function(g){
+    let secs=[]; if(per&&monthlyPerSectionGrade(g)){ try{ secs=(gbSectionsForGrade(g)||[]).filter(function(s){ return s&&s.id; }); }catch(e){} }
+    if(secs.length>1) secs.forEach(function(s){ out.push({key:g+'@@'+s.id,grade:g,sec:String(s.label||'')}); });
+    else out.push({key:g,grade:g,sec:null});
+  });
+  return out;
+}
+function monthlyOralOn(date,key,slot){ const o=EXAMS_STATE.monthly.oral; return !!(o&&o[date]&&o[date][key]&&o[date][key][String(slot)]); }
+function toggleMonthlyOral(date,key,slot,btn){
+  const M=EXAMS_STATE.monthly; M.oral=M.oral||{}; M.oral[date]=M.oral[date]||{}; const c=M.oral[date][key]=M.oral[date][key]||{};
+  if(c[String(slot)]) delete c[String(slot)]; else c[String(slot)]=true;
+  if(!Object.keys(c).length) delete M.oral[date][key]; if(!Object.keys(M.oral[date]).length) delete M.oral[date];
+  saveExamsState(); const on=monthlyOralOn(date,key,slot);
+  if(btn){ btn.classList.toggle('on',on); btn.textContent=on?'✓ شفوي':'شفوي'; btn.title=on?'إلغاء «شفوي»':'تحديد المادة شفوي'; }
+}
+function monthlyScreenCss(){
+  if(document.getElementById('nb197MonCss')) return; const s=document.createElement('style'); s.id='nb197MonCss';
+  s.textContent='.monthly-slot{display:flex;align-items:center;gap:4px}.monthly-slot+.monthly-slot{margin-top:4px}.monthly-slot select{flex:1 1 auto;min-width:0}'+
+    '.monthly-oral-btn{flex:0 0 auto;font:800 11px inherit;font-family:inherit;padding:4px 8px;border-radius:999px;border:1px dashed rgba(100,116,139,.6);background:transparent;color:#64748b;cursor:pointer;white-space:nowrap;line-height:1.2}'+
+    '.monthly-oral-btn.on{background:#dcfce7;border:1px solid #16a34a;color:#15803d}.monthly-oral-btn.nb-hid{display:none}.monthly-exam-table th small{display:block;font-size:.82em;opacity:.9;font-weight:800}';
+  document.head.appendChild(s);
+  document.addEventListener('change',function(e){ const t=e.target; if(!t||!t.classList||!t.classList.contains('monthly-subj-sel')) return; const b=t.parentNode&&t.parentNode.querySelector('.monthly-oral-btn'); if(b) b.classList.toggle('nb-hid',!t.value&&!b.classList.contains('on')); },true);
+}
 function collectMonthlyConfig(){
   const grades=Array.from(document.querySelectorAll('.monthly-grade-check:checked')).map(function(el){return el.value;});
-  return {examName:document.getElementById('monthlyExamName').value,examMode:document.getElementById('monthlyExamMode').value,academicYear:document.getElementById('monthlyAcademicYear').value,startDate:document.getElementById('monthlyStartDate').value,days:parseInt(document.getElementById('monthlyDays').value,10)||1,skipSaturday:document.getElementById('monthlySkipSaturday').value==='skip',includedGrades:grades};
+  return {examName:document.getElementById('monthlyExamName').value,examMode:document.getElementById('monthlyExamMode').value,academicYear:document.getElementById('monthlyAcademicYear').value,startDate:document.getElementById('monthlyStartDate').value,days:parseInt(document.getElementById('monthlyDays').value,10)||1,skipSaturday:document.getElementById('monthlySkipSaturday').value==='skip',includedGrades:grades,perSection:!!(document.getElementById('monthlyPerSection')&&document.getElementById('monthlyPerSection').value==='yes')};
 }
 function buildMonthlyDates(startDate,count,skipSaturday){
   const dates=[];let d=new Date((startDate||monthlyDefaultStartDate())+'T00:00:00');let safety=0;
@@ -13445,12 +13473,12 @@ function monthlySubjectPair(val){
   if(i>=0) return {s1:t.slice(0,i),s2:t.slice(i+2)};
   return {s1:t,s2:''};
 }
-function monthlySubjectSelectHtml(date,grade,slot,selected){
+function monthlySubjectSelectHtml(date,grade,slot,selected,key){
   const ph=slot===2?'— مادة ثانية (اختياري) —':'— اختر المادة —';
   const options=['<option value="">'+ph+'</option>'].concat(gbSubjects(grade).map(function(subject){
     return '<option value="'+escapeHtml(subject)+'"'+(selected===subject?' selected':'')+'>'+escapeHtml(subject)+'</option>';
   }));
-  return '<select class="monthly-subj-sel" data-slot="'+slot+'" onchange="saveMonthlySubject(\''+date+'\',\''+grade+'\','+slot+',this.value)">'+options.join('')+'</select>';
+  return '<select class="monthly-subj-sel" data-slot="'+slot+'" onchange="saveMonthlySubject(\''+date+'\',\''+escapeHtml(key||grade)+'\','+slot+',this.value)">'+options.join('')+'</select>';
 }
 function saveMonthlySubject(date,grade,slot,value){
   EXAMS_STATE.monthly.subjects=EXAMS_STATE.monthly.subjects||{};
@@ -13472,9 +13500,12 @@ function toggleMonthlyDateExclusion(date){
 function saveMonthlyNotes(value){EXAMS_STATE.monthly.notes=String(value||'');saveExamsState();}
 function renderMonthlyScheduleTable(){
   const host=document.getElementById('monthlyScheduleOutput');if(!host)return;const state=EXAMS_STATE.monthly;const grades=state.includedGrades||[],rows=state.rows||[];
-  let head='<tr><th>اليوم</th><th>التاريخ</th>'+grades.map(function(g){return '<th class="grade-col">الصف '+escapeHtml(g)+'</th>';}).join('')+'</tr>',body='';
-  rows.forEach(function(date){const excluded=!!(state.excludedDates&&state.excludedDates[date]);body+='<tr data-date="'+date+'" class="'+(excluded?'monthly-row-excluded':'')+'"><td class="day-cell" onclick="toggleMonthlyDateExclusion(\''+date+'\')"><span>'+escapeHtml(monthlyDayName(date))+'</span></td><td class="date-cell">'+monthlyDisplayDate(date)+'</td>'+grades.map(function(grade){const pair=monthlySubjectPair(state.subjects&&state.subjects[date]&&state.subjects[date][grade]);return '<td class="monthly-subj-cell">'+monthlySubjectSelectHtml(date,grade,1,pair.s1)+monthlySubjectSelectHtml(date,grade,2,pair.s2)+'</td>';}).join('')+'</tr>';});
-  host.innerHTML='<div class="monthly-table-surface"><div class="surface-bar"><strong>'+escapeHtml(state.examName)+' — '+escapeHtml(examModeArabic(state.examMode))+' — '+escapeHtml(state.academicYear)+'</strong><span>'+grades.length+' صفوف</span></div><div class="monthly-table-scroll"><table class="monthly-exam-table"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div><div class="monthly-notes-box"><label>ملاحظات الجدول</label><textarea placeholder="اكتب الملاحظات التي تريد إظهارها تحت الجدول..." oninput="saveMonthlyNotes(this.value)">'+escapeHtml(state.notes||'')+'</textarea></div></div>';
+  monthlyScreenCss(); const cols=monthlyCols(state);
+  let head='<tr><th>اليوم</th><th>التاريخ</th>'+cols.map(function(c){return '<th class="grade-col">الصف '+escapeHtml(c.grade)+(c.sec!=null?'<small>شعبة '+escapeHtml(c.sec)+'</small>':'')+'</th>';}).join('')+'</tr>',body='';
+  rows.forEach(function(date){const excluded=!!(state.excludedDates&&state.excludedDates[date]);body+='<tr data-date="'+date+'" class="'+(excluded?'monthly-row-excluded':'')+'"><td class="day-cell" onclick="toggleMonthlyDateExclusion(\''+date+'\')"><span>'+escapeHtml(monthlyDayName(date))+'</span></td><td class="date-cell">'+monthlyDisplayDate(date)+'</td>'+cols.map(function(c){const grade=c.grade,key=c.key,pair=monthlySubjectPair(state.subjects&&state.subjects[date]&&state.subjects[date][key]);
+    const ob=function(slot){ const on=monthlyOralOn(date,key,slot); const has=slot===1?pair.s1:pair.s2; return '<button type="button" class="monthly-oral-btn'+(on?' on':'')+(!on&&!has?' nb-hid':'')+'" title="'+(on?'إلغاء «شفوي»':'تحديد المادة شفوي')+'" onclick="toggleMonthlyOral(\''+date+'\',\''+escapeHtml(key)+'\','+slot+',this)">'+(on?'✓ شفوي':'شفوي')+'</button>'; };
+    return '<td class="monthly-subj-cell" data-key="'+escapeHtml(key)+'"><div class="monthly-slot">'+monthlySubjectSelectHtml(date,grade,1,pair.s1,key)+ob(1)+'</div><div class="monthly-slot">'+monthlySubjectSelectHtml(date,grade,2,pair.s2,key)+ob(2)+'</div></td>';}).join('')+'</tr>';});
+  host.innerHTML='<div class="monthly-table-surface"><div class="surface-bar"><strong>'+escapeHtml(state.examName)+' — '+escapeHtml(examModeArabic(state.examMode))+' — '+escapeHtml(state.academicYear)+'</strong><span>'+grades.length+' صفوف'+(cols.length>grades.length?' · '+cols.length+' عموداً':'')+'</span></div><div class="monthly-table-scroll"><table class="monthly-exam-table"><thead>'+head+'</thead><tbody>'+body+'</tbody></table></div><div class="monthly-notes-box"><label>ملاحظات الجدول</label><textarea placeholder="اكتب الملاحظات التي تريد إظهارها تحت الجدول..." oninput="saveMonthlyNotes(this.value)">'+escapeHtml(state.notes||'')+'</textarea></div></div>';
 }
 function monthlyPrintableTable(){
   const source=document.querySelector('.monthly-exam-table');if(!source)return null;
@@ -13482,16 +13513,16 @@ function monthlyPrintableTable(){
   const srcCells=source.querySelectorAll('td.monthly-subj-cell');
   table.querySelectorAll('td.monthly-subj-cell').forEach(function(td,idx){
     const srcTd=srcCells[idx];
-    const names=[];
+    const names=[], orals=[], okey=srcTd?srcTd.getAttribute('data-key'):'', odate=srcTd&&srcTd.closest('tr')?srcTd.closest('tr').getAttribute('data-date'):'';
     if(srcTd){
       srcTd.querySelectorAll('select').forEach(function(sel){
         if(sel.value){
           const lab=sel.options[sel.selectedIndex]?sel.options[sel.selectedIndex].text:sel.value;
-          if(lab) names.push(lab);
+          if(lab){ names.push(lab); orals.push(!!(okey&&odate&&monthlyOralOn(odate,okey,sel.getAttribute('data-slot')))); }
         }
       });
     }
-    td.innerHTML=names.length?'<strong>'+names.map(function(n){return escapeHtml(n);}).join('<br>')+'</strong>':'';
+    td.innerHTML=names.length?'<strong>'+names.map(function(n,i){return escapeHtml(n)+(orals[i]?'<small class="nb-oral">شفوي</small>':'');}).join('<br>')+'</strong>':'';
   });
   const leftoverSrc=Array.from(source.querySelectorAll('td:not(.monthly-subj-cell) select'));
   table.querySelectorAll('td:not(.monthly-subj-cell) select').forEach(function(select,index){
@@ -13513,16 +13544,17 @@ function printMonthlyExamSchedule(orientation){
   if(!table){alert('أنشئ جدول الامتحان أولاً.');return;}
   const state=EXAMS_STATE.monthly;
   const logo=APP.school.logo?'<img src="'+APP.school.logo+'">':'شعار المدرسة';
-  const gradeCount=(state.includedGrades||[]).length;
+  const L=orientation==='landscape';   /* 1.99.197: الطباعة أفقي أيضاً */
+  const gradeCount=Math.max((state.includedGrades||[]).length,(table.tHead&&table.tHead.rows[0])?table.tHead.rows[0].cells.length-2:0);
   const rowCount=table.tBodies.length?table.tBodies[0].rows.length:0;
   const fontSize=rowCount>14?(gradeCount>4?7.5:8.5):(gradeCount>4?9:10.5);
-  const cellPadding=(rowCount>14 ? 0.8 : 1.5);
+  const cellPadding=L?(rowCount>12?0.5:(rowCount>8?0.9:1.4)):(rowCount>14 ? 0.8 : 1.5);
   const frame=document.createElement('iframe');
-  frame.style.cssText='position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;background:#fff';
+  frame.style.cssText='position:fixed;left:-10000px;top:0;width:'+(L?'297mm':'210mm')+';height:'+(L?'210mm':'297mm')+';border:0;background:#fff';
   document.body.appendChild(frame);
   const doc=frame.contentDocument||frame.contentWindow.document;
   doc.open();
-  doc.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>إنشاء جدول الامتحانات</title><style>@font-face{font-family:"Noto Kufi Arabic Embedded";src:url("'+KUFI_FONT_DATA+'") format("truetype");font-weight:900;font-style:normal}@page{size:A4 portrait;margin:6mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{margin:0;padding:0;width:100%;height:100%;background:#fff;font-family:Tahoma,"Segoe UI",Arial,sans-serif}.monthly-a4-page{position:relative;width:198mm;height:285mm;overflow:hidden;background:#fff}.monthly-page-background{position:absolute;z-index:0;inset:0;width:100%;height:100%;object-fit:fill;display:block}.monthly-page-content{position:relative;z-index:2;width:100%;height:100%;padding:10mm 13mm 14mm}.monthly-print-head{display:grid;grid-template-columns:28mm 1fr 28mm;align-items:center;background:linear-gradient(125deg,var(--list-dark,#571127),var(--list-mid,#8f153a) 70%,#c3892f 140%);color:#fff;padding:6mm 12mm;margin:-10mm -13mm 4mm;border-bottom:2mm solid #d4af37;border-radius:0;box-shadow:0 1mm 3mm rgba(70,20,35,.18)}.monthly-print-logo{width:20mm;height:20mm;border-radius:50%;background:#fff;border:.8mm solid rgba(255,255,255,.45);overflow:hidden;box-shadow:0 1mm 2mm rgba(0,0,0,.22)}.monthly-print-logo img{width:100%;height:100%;object-fit:cover}.monthly-print-title{text-align:center}.monthly-print-title h1{display:inline-block;margin:0;padding:0 5mm 1mm;color:#fff4bd;font-family:"Noto Kufi Arabic Embedded","Noto Kufi Arabic",Tahoma,sans-serif;font-size:22px;font-weight:900;line-height:1.55;letter-spacing:.5px;border-bottom:.6mm double #f2d06b;text-shadow:0 1px 2px #3b0818,0 0 4px rgba(255,225,138,.28);font-feature-settings:"liga" 1,"calt" 1}.monthly-print-title h1::before,.monthly-print-title h1::after{content:"◆";color:#f2d06b;font-size:9px;vertical-align:middle;margin:0 2mm}.monthly-print-title h2{margin:1.2mm 0 0;color:#fff;font-size:18px;font-weight:900}.monthly-print-title p{margin:.8mm 0 0;color:#fff;font-size:14px;font-weight:800}.monthly-exam-table{width:100%;table-layout:fixed;border-collapse:collapse;background:#fff;font-size:'+fontSize+'px;line-height:1.2;box-shadow:0 1mm 3mm rgba(70,20,35,.14)}.monthly-exam-table th,.monthly-exam-table td{border:1px solid #8fa0aa;padding:'+cellPadding+'mm .6mm;text-align:center;vertical-align:middle;font-weight:700;overflow-wrap:normal;word-break:keep-all;hyphens:none}.monthly-exam-table th{background:#263238;color:#fff;font-weight:900;font-size:16px}.monthly-exam-table th.grade-col{background:#00695c}.monthly-exam-table th:first-child{width:19mm}.monthly-exam-table th:nth-child(2){width:25mm}.monthly-exam-table td.day-cell{background:#fff8e6;color:#7a0e2e;font-weight:900;font-size:16px}.monthly-exam-table td.date-cell{white-space:nowrap;font-weight:800}.monthly-exam-table strong{font-size:inherit;display:block;line-height:1.35}.monthly-exam-table thead{display:table-header-group}.monthly-print-notes{margin-top:3mm;min-height:17mm;border:1.2mm solid #7a0e2e;border-radius:2mm;padding:2.5mm 3mm;background:#fffdf8;box-shadow:0 1mm 2mm rgba(70,20,35,.12)}.monthly-print-notes strong{display:block;color:#7a0e2e;font-size:14px;margin-bottom:1mm}.monthly-print-notes p{margin:0;white-space:pre-wrap;font-size:14px;line-height:1.45;color:#263238}.monthly-director-sign{position:absolute;z-index:10;left:15mm;bottom:17mm;width:52mm;min-height:22mm;text-align:center;color:#3f0d1e;font-size:14px;font-weight:900;line-height:1.45;padding:3mm 4mm;background:rgba(255,255,255,.96);border:.7mm solid #c9a13b;border-radius:3mm;box-shadow:0 1.5mm 4mm rgba(65,15,32,.24)}.monthly-director-sign::before{content:"";position:absolute;top:1.5mm;right:4mm;left:4mm;border-top:.4mm solid #ead17b}.monthly-director-sign strong{display:block;margin-top:2mm;padding-top:1.5mm;font-family:"Noto Kufi Arabic Embedded","Noto Kufi Arabic",Tahoma,sans-serif;font-size:16px;font-weight:900;color:#571127;border-top:.5mm dashed #b08d2a;white-space:nowrap}body.exam-theme-peach .monthly-print-head{background:linear-gradient(125deg,#571127,#8f153a 58%,#c3892f)}</style><style>'+printThemeRootCss()+'</style></head><body class="exam-theme-'+getPrintTheme()+'"><main class="monthly-a4-page"><img class="monthly-page-background" src="'+MONTHLY_PRINT_BACKGROUND+'" alt=""><div class="monthly-page-content"><header class="monthly-print-head"><div class="monthly-print-logo">'+logo+'</div><div class="monthly-print-title"><h1>'+escapeHtml(APP.school.name)+'</h1><h2>'+escapeHtml(state.examName)+' — '+escapeHtml(examModeArabic(state.examMode))+'</h2><p>للعام الدراسي '+escapeHtml(state.academicYear)+'</p></div><div></div></header>'+table.outerHTML+'<div class="monthly-print-notes"><strong>ملاحظات:</strong><p>'+escapeHtml(state.notes||'')+'</p></div></div><div class="monthly-director-sign">مدير المدرسة<strong>'+escapeHtml(APP.school.principal||'—')+'</strong></div></main></body></html>');
+  doc.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>إنشاء جدول الامتحانات</title><style>@font-face{font-family:"Noto Kufi Arabic Embedded";src:url("'+KUFI_FONT_DATA+'") format("truetype");font-weight:900;font-style:normal}@page{size:A4 '+(L?'landscape':'portrait')+';margin:6mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{margin:0;padding:0;width:100%;height:100%;background:#fff;font-family:Tahoma,"Segoe UI",Arial,sans-serif}.monthly-a4-page{position:relative;width:'+(L?'285mm':'198mm')+';height:'+(L?'198mm':'285mm')+';overflow:hidden;background:#fff}.monthly-page-background{position:absolute;z-index:0;inset:0;width:100%;height:100%;object-fit:fill;display:block}.monthly-page-content{position:relative;z-index:2;width:100%;height:100%;padding:10mm 13mm 14mm}.monthly-print-head{display:grid;grid-template-columns:28mm 1fr 28mm;align-items:center;background:linear-gradient(125deg,var(--list-dark,#571127),var(--list-mid,#8f153a) 70%,#c3892f 140%);color:#fff;padding:6mm 12mm;margin:-10mm -13mm 4mm;border-bottom:2mm solid #d4af37;border-radius:0;box-shadow:0 1mm 3mm rgba(70,20,35,.18)}.monthly-print-logo{width:20mm;height:20mm;border-radius:50%;background:#fff;border:.8mm solid rgba(255,255,255,.45);overflow:hidden;box-shadow:0 1mm 2mm rgba(0,0,0,.22)}.monthly-print-logo img{width:100%;height:100%;object-fit:cover}.monthly-print-title{text-align:center}.monthly-print-title h1{display:inline-block;margin:0;padding:0 5mm 1mm;color:#fff4bd;font-family:"Noto Kufi Arabic Embedded","Noto Kufi Arabic",Tahoma,sans-serif;font-size:22px;font-weight:900;line-height:1.55;letter-spacing:.5px;border-bottom:.6mm double #f2d06b;text-shadow:0 1px 2px #3b0818,0 0 4px rgba(255,225,138,.28);font-feature-settings:"liga" 1,"calt" 1}.monthly-print-title h1::before,.monthly-print-title h1::after{content:"◆";color:#f2d06b;font-size:9px;vertical-align:middle;margin:0 2mm}.monthly-print-title h2{margin:1.2mm 0 0;color:#fff;font-size:18px;font-weight:900}.monthly-print-title p{margin:.8mm 0 0;color:#fff;font-size:14px;font-weight:800}.monthly-exam-table{width:100%;table-layout:fixed;border-collapse:collapse;background:#fff;font-size:'+fontSize+'px;line-height:1.2;box-shadow:0 1mm 3mm rgba(70,20,35,.14)}.monthly-exam-table th,.monthly-exam-table td{border:1px solid #8fa0aa;padding:'+cellPadding+'mm .6mm;text-align:center;vertical-align:middle;font-weight:700;overflow-wrap:normal;word-break:keep-all;hyphens:none}.monthly-exam-table th{background:#263238;color:#fff;font-weight:900;font-size:16px}.monthly-exam-table th.grade-col{background:#00695c}.monthly-exam-table th:first-child{width:19mm}.monthly-exam-table th:nth-child(2){width:25mm}.monthly-exam-table td.day-cell{background:#fff8e6;color:#7a0e2e;font-weight:900;font-size:16px}.monthly-exam-table td.date-cell{white-space:nowrap;font-weight:800}.monthly-exam-table strong{font-size:inherit;display:block;line-height:1.35}.monthly-exam-table thead{display:table-header-group}.monthly-print-notes{margin-top:3mm;min-height:17mm;border:1.2mm solid #7a0e2e;border-radius:2mm;padding:2.5mm 3mm;background:#fffdf8;box-shadow:0 1mm 2mm rgba(70,20,35,.12)}.monthly-print-notes strong{display:block;color:#7a0e2e;font-size:14px;margin-bottom:1mm}.monthly-print-notes p{margin:0;white-space:pre-wrap;font-size:14px;line-height:1.45;color:#263238}.monthly-director-sign{position:absolute;z-index:10;left:15mm;bottom:17mm;width:52mm;min-height:22mm;text-align:center;color:#3f0d1e;font-size:14px;font-weight:900;line-height:1.45;padding:3mm 4mm;background:rgba(255,255,255,.96);border:.7mm solid #c9a13b;border-radius:3mm;box-shadow:0 1.5mm 4mm rgba(65,15,32,.24)}.monthly-director-sign::before{content:"";position:absolute;top:1.5mm;right:4mm;left:4mm;border-top:.4mm solid #ead17b}.monthly-director-sign strong{display:block;margin-top:2mm;padding-top:1.5mm;font-family:"Noto Kufi Arabic Embedded","Noto Kufi Arabic",Tahoma,sans-serif;font-size:16px;font-weight:900;color:#571127;border-top:.5mm dashed #b08d2a;white-space:nowrap}body.exam-theme-peach .monthly-print-head{background:linear-gradient(125deg,#571127,#8f153a 58%,#c3892f)}.monthly-exam-table small.nb-oral{display:block;margin-top:.3mm;color:#15803d;font-size:max(.8em,7px);font-weight:900;line-height:1.15}.monthly-exam-table th small{display:block;font-size:.8em;font-weight:800}'+(L?'.monthly-page-content{padding:7mm 12mm 9mm}.monthly-print-head{padding:3mm 12mm;margin:-7mm -12mm 3mm}.monthly-print-logo{width:17mm;height:17mm}.monthly-print-notes{min-height:12mm;margin-top:2.5mm}.monthly-director-sign{bottom:8mm;min-height:18mm;padding:2mm 4mm}':'')+'</style><style>'+printThemeRootCss()+'</style></head><body class="exam-theme-'+getPrintTheme()+'"><main class="monthly-a4-page"><img class="monthly-page-background" src="'+MONTHLY_PRINT_BACKGROUND+'" alt=""><div class="monthly-page-content"><header class="monthly-print-head"><div class="monthly-print-logo">'+logo+'</div><div class="monthly-print-title"><h1>'+escapeHtml(APP.school.name)+'</h1><h2>'+escapeHtml(state.examName)+' — '+escapeHtml(examModeArabic(state.examMode))+'</h2><p>للعام الدراسي '+escapeHtml(state.academicYear)+'</p></div><div></div></header>'+table.outerHTML+'<div class="monthly-print-notes"><strong>ملاحظات:</strong><p>'+escapeHtml(state.notes||'')+'</p></div></div><div class="monthly-director-sign">مدير المدرسة<strong>'+escapeHtml(APP.school.principal||'—')+'</strong></div></main></body></html>');
   doc.close();
   let monthlyPrintStarted=false;
   const launchMonthlyPrint=function(){if(monthlyPrintStarted)return;monthlyPrintStarted=true;try{printIframeNow(frame);}catch(e){alert('تعذرت الطباعة.');}};
@@ -18980,7 +19012,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.196";
+  const APP_VERSION = "1.99.197";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -51339,6 +51371,11 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.197','19 كانون الأول 2026',[
+  ['✍️','قوائم الامتحان','بطاقتا معلم المادة وعضو اللجنة تحت جدول النسب مباشرة، وفي الأوراق قبل الأخيرة سطر بهما في التذييل.'],
+  ['📅','جدول الامتحانات','خيار «حقل لكل شعبة» للصفوف من الأول إلى الرابع الابتدائي، وزر «شفوي» لكل مادة، والطباعة عمودي أو أفقي.'],
+  ['🏆','أعلى الطلاب درجات','الأشهر تظهر درجاتها للخامس والسادس الابتدائي.']
+ ]],
  ['1.99.196','19 كانون الأول 2026',[
   ['📝','قائمة امتحان اللغة العربية للأول الابتدائي','الاستماع، المحادثة، القراءة وأنشطتها، الكتابة وأنشطتها، المحفوظات، الإملاء (٥ لكل منها)، ثم المجموع ٣٠ ÷ ٣ والمجموع رقماً وكتابةً.']
  ]],
@@ -61579,7 +61616,9 @@ function importMonthly(){
   if(!rows.length){ alert('لا يوجد جدول امتحانات محفوظ. أنشئه من «إنشاء جدول الامتحانات» أو حدد عدد الأيام يدوياً.'); return; }
   var I=ST(), G=gradesOf(I.ap), old={}; I.days.forEach(function(D){ if(D.d) old[D.d]=D; });
   if(I.days.length&&!confirm('ستُستبدل أيام جدول المراقبة ('+ar(I.days.length)+') بأيام جدول الامتحانات ('+ar(rows.length)+') مع موادها. يبقى المراقبون في الأيام المتطابقة التاريخ. متابعة؟')) return;
-  var days=rows.map(function(d){ var s={}; G.forEach(function(g){ var p={s1:'',s2:''}; try{ p=monthlySubjectPair(M.subjects&&M.subjects[d]&&M.subjects[d][g]); }catch(e){} var t=[p.s1,p.s2].filter(Boolean).join(' / '); if(t) s[g]=t; }); return {id:old[d]?old[d].id:uid(),d:d,s:s}; });
+  var days=rows.map(function(d){ var s={}; G.forEach(function(g){ var p={s1:'',s2:''}; try{ p=monthlySubjectPair(M.subjects&&M.subjects[d]&&M.subjects[d][g]); }catch(e){} var t=[p.s1,p.s2].filter(Boolean).join(' / ');
+    if(!t&&M.subjects&&M.subjects[d]){ var u=[]; Object.keys(M.subjects[d]).forEach(function(k){ if(k.indexOf(g+'@@')!==0) return; var q=monthlySubjectPair(M.subjects[d][k]); [q.s1,q.s2].forEach(function(x){ if(x&&u.indexOf(x)<0) u.push(x); }); }); t=u.join(' / '); }   /* 1.99.197 */
+    if(t) s[g]=t; }); return {id:old[d]?old[d].id:uid(),d:d,s:s}; });
   var keep={}; days.forEach(function(D){ keep[D.id]=1; }); Object.keys(I.asg).forEach(function(id){ if(!keep[id]) delete I.asg[id]; });
   I.days=days; sortDays(); save(); render(); msg('📅 أُضيف '+ar(days.length)+' يوماً من جدول الامتحانات مع المواد');
 }
@@ -64105,7 +64144,12 @@ function upper(g){ try{ return !!usesSixthGradeLayout(g); }catch(e){ return fals
 function m14(g){ try{ return !!(APP.school&&APP.school.m14&&isPrimaryTenMarkGrade(g)); }catch(e){ return false; } }
 function hidden(st){ var s=String(st.status||'').trim(); try{ if(window.nbExamOutStatus&&window.nbExamOutStatus(s)) return true; }catch(e){} try{ if(window.nbHideInRecords&&window.nbHideInRecords(st)) return true; }catch(e){} return /^منقول\s*إلى/.test(s); }
 /* الدرجات المتاحة لكل صف */
+function el56(g){ try{ return typeof window.nbIsEl56==='function'&&!!window.nbIsEl56(g); }catch(e){ return false; } }
+function jan(){ try{ return typeof nbJan==='function'&&!!nbJan(); }catch(e){ return false; } }
 function fields(g){
+  /* 1.99.197: الخامس والسادس الابتدائي — أشهر السجل الفعلية (تشرين الأول… نيسان) وليست حقول الشهر الأول/الثاني */
+  if(el56(g)) return [['oct','تشرين الأول'],['nov','تشرين الثاني'],['dec','كانون الأول']].concat(jan()?[['jan','كانون الثاني']]:[]).concat([
+      ['term1','معدل الفصل الأول'],['mid','نصف السنة'],['mar','آذار'],['apr','نيسان'],['term2','معدل الفصل الثاني'],['coursework','السعي السنوي'],['result','الامتحان النهائي'],['@final','الدرجة النهائية']]);
   if(upper(g)){
     var t3=false; try{ t3=!!(APP.school&&APP.school.t1m3); }catch(e){}
     return [['t1m1Avg','الشهر الأول — الفصل الأول'],['t1m2Avg','الشهر الثاني — الفصل الأول']].concat(t3?[['t1m3Avg','الشهر الثالث — الفصل الأول']]:[]).concat([
@@ -64121,7 +64165,8 @@ function val(g,sec,sub,st,f){
     if(f==='@final'){ var e=window.nbGbEffective?window.nbGbEffective(g,sec.id,sub,st.id):null; if(!e||e.exempt) return undefined; var o=e.official; if(o===''||o==null) o=e.afterDecision; return num(o); }
     var rec=gbRecord(g,sec.id,sub,false), row=rec&&rec.rows?rec.rows[st.id]:null; if(!row) return null;
     var c=JSON.parse(JSON.stringify(row));   /* نسخة مؤقتة — لا يُغيَّر السجل */
-    if(upper(g)){ gbPrepareMonthlyRow(c); gbCompute56(c,rec); }
+    if(el56(g)&&typeof window.nbEl56Calc==='function') c=window.nbEl56Calc(row,rec);   /* 1.99.197 */
+    else if(upper(g)){ gbPrepareMonthlyRow(c); gbCompute56(c,rec); }
     return num(c[f]);
   }catch(e){ return null; }
 }
@@ -64239,6 +64284,66 @@ function same(a,b){ return a&&b&&a[0]===b[0]&&a[1]===b[1]&&a[2]===b[2]; }
 window.recordsDupMaps=function(){ var k=key(); if(C&&same(k,CK)) return C; C=orig.apply(this,arguments); CK=k; setTimeout(function(){ C=null; CK=null; },0); return C; };
 try{ recordsDupMaps=window.recordsDupMaps; }catch(e){}
 if(typeof window.saveRecordsState==='function'){ var os=window.saveRecordsState; window.saveRecordsState=function(){ C=null; CK=null; return os.apply(this,arguments); }; try{ saveRecordsState=window.saveRecordsState; }catch(e){} }
+})();
+</script>
+
+
+<script>
+/* ===== 1.99.197: قوائم الامتحان (الطباعة وPDF) =====
+   (1) بطاقتا «معلم المادة» و«عضو اللجنة الامتحانية» تأتيان تحت جدول النسب مباشرة (أو تحت الجدول إن لم يُظهر جدول النسب) بدل أسفل الورقة.
+   (2) عندما تكون القائمة أكثر من ورقة: في تذييل كل ورقة عدا الأخيرة سطر واحد فيه «معلم المادة» و«عضو اللجنة الامتحانية»،
+       داخل التذييل الموجود أو في هامش الورقة السفلي — لا يأخذ من الجدول. الورقة الأخيرة فيها البطاقتان فلا يتكرر.
+   الجدول وعدد الصفوف في كل ورقة وتوزيع الأعمدة كما هي. */
+(function(){
+'use strict';
+if(window.__nb197el) return; window.__nb197el=1;
+function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+var CSS='.exam-list-page.nb197s.has-teacher{padding-bottom:16mm!important}.exam-list-page.nb197s.has-teacher.no-footer{padding-bottom:3mm!important}'+
+  '.nb197-sign{display:flex;justify-content:space-between;align-items:flex-start;gap:6mm;margin-top:3mm;padding:0 3mm;flex:0 0 auto}.nb197-sign.one{justify-content:flex-end}'+
+  '.nb197-sign .exam-teacher-card{position:static!important;left:auto!important;right:auto!important;bottom:auto!important;margin:0!important;flex:0 0 auto}'+
+  '.exam-list-footer.nb197fx{font-size:10px!important;gap:2.5mm;padding-left:3mm!important;padding-right:3mm!important}.exam-list-footer.nb197fx>span{white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.exam-list-footer.nb197fx>span:last-child{flex:0 0 auto}'+
+  '.exam-list-page.nb197f.no-footer{padding-bottom:7.5mm!important}'+
+  '.nb197-ft{position:absolute;z-index:4;left:4mm;right:4mm;bottom:1.4mm;display:flex;justify-content:space-between;gap:6mm;font-size:11px;font-weight:900;line-height:1.3;color:var(--list-dark,#263238);white-space:nowrap;overflow:hidden}';
+function cur(){ try{ return CURRENT_EXAM_LIST||{}; }catch(e){ return {}; } }
+function decorate(doc){
+  if(!doc||!doc.body||doc.body.__nb197) return;
+  var pages=[].slice.call(doc.querySelectorAll('main.exam-list-page')); if(!pages.length) return;
+  doc.body.__nb197=true;
+  var st=doc.createElement('style'); st.id='nb197ElCss'; st.textContent=CSS; (doc.head||doc.documentElement).appendChild(st);
+  var D=cur(), tn=String(D.teacherName||'').trim(), last=pages[pages.length-1];
+  /* (1) البطاقات تحت جدول النسب */
+  var cards=[].slice.call(last.querySelectorAll(':scope > .exam-teacher-card'));
+  var com=cards.some(function(c){ return c.classList.contains('nbcom-card'); });
+  if(cards.length){
+    var home=cards.map(function(c){ return {c:c,p:c.parentNode,n:c.nextSibling}; });
+    var box=doc.createElement('div'); box.className='nb197-sign'+(cards.length<2?' one':'');
+    cards.filter(function(c){ return c.classList.contains('nbcom-card'); }).concat(cards.filter(function(c){ return !c.classList.contains('nbcom-card'); })).forEach(function(c){ box.appendChild(c); });
+    var anchor=last.querySelector(':scope > .exam-stats-section')||last.querySelector(':scope > table.exam-list-table');
+    if(anchor&&anchor.parentNode===last) last.insertBefore(box,anchor.nextSibling); else last.appendChild(box);
+    last.classList.add('nb197s');
+    /* إن لم تتسع الورقة الأخيرة للبطاقات تحت الجدول تبقى في مكانها القديم أسفل الورقة */
+    try{ var pr=last.getBoundingClientRect(), cs=doc.defaultView.getComputedStyle(last), lim=pr.bottom-(parseFloat(cs.paddingBottom)||0)+1, br=box.getBoundingClientRect();
+      if(pr.height>0&&br.bottom>lim){ last.classList.remove('nb197s'); home.slice().reverse().forEach(function(h){ h.p.insertBefore(h.c,h.n&&h.n.parentNode===h.p?h.n:null); }); box.remove(); }
+    }catch(e){}
+  }
+  /* (2) تذييل الأوراق قبل الأخيرة */
+  if(pages.length>1){
+    var t1='معلم المادة: '+(tn||'……………'), t2=(com||D.nbCom)?'عضو اللجنة الامتحانية: ……………':'';
+    pages.slice(0,-1).forEach(function(pg){
+      var ft=pg.querySelector(':scope > .exam-list-footer');
+      if(ft){ var ref=ft.lastElementChild; [t1,t2].forEach(function(t){ if(!t) return; var s=doc.createElement('span'); s.className='nb197-fs'; s.textContent=t; ft.insertBefore(s,ref); }); ft.classList.add('nb197fx'); }
+      else { var d=doc.createElement('div'); d.className='nb197-ft'; d.innerHTML='<span>'+esc(t1)+'</span>'+(t2?'<span>'+esc(t2)+'</span>':''); pg.appendChild(d); pg.classList.add('nb197f'); }
+    });
+  }
+}
+window.nbExamListDecorate197=decorate;
+if(typeof window.printExamList==='function'){
+  window.printExamList=(function(o){ return function(){
+    var before=[].slice.call(document.querySelectorAll('iframe'));
+    var r=o.apply(this,arguments);
+    try{ [].forEach.call(document.querySelectorAll('iframe'),function(f){ if(before.indexOf(f)>=0) return; var d=f.contentDocument; if(d&&d.querySelector('main.exam-list-page')) decorate(d); }); }catch(e){ try{ console.warn('nb197el',e); }catch(_){} }
+    return r; }; })(window.printExamList);
+}
 })();
 </script>
 
