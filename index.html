@@ -19020,7 +19020,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.202";
+  const APP_VERSION = "1.99.204";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -51383,6 +51383,12 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.204','20 كانون الأول 2026',[
+  ['📝','عنوان الامتحانات مميز','عنوان «الامتحانات» في القائمة الرئيسية بإطار ذهبي ولمعة وأيقونة ذهبية متوهجة، دون تغيير حجم القائمة أو ترتيبها.']
+ ]],
+ ['1.99.203','20 كانون الأول 2026',[
+  ['🚪','ترقيم القاعات الامتحانية','عنوان جديد في قسم الامتحانات: ورقة A4 مزخرفة لكل قاعة من خارطة الجلوس فيها الشعار واسم المدرسة ورقم القاعة والعام الدراسي، بثلاثة تصاميم، للطباعة أو PDF.']
+ ]],
  ['1.99.202','20 كانون الأول 2026',[
   ['🖨️','بطاقات التحفيز على الحاسوب','الطباعة وPDF على ويندوز بلا أوراق فارغة — كل بطاقة على ورقتها تماماً كما في المعاينة.']
  ]],
@@ -55256,7 +55262,7 @@ function bgOf(el){ var L=[], e=el;
     e=e.parentElement; }
   var base={r:255,g:255,b:255,a:1}; for(var i=L.length-1;i>=0;i--) base=blend(L[i],base); return base; }
 var WHITE={r:255,g:255,b:255,a:1}, DARK={r:19,g:33,b:58,a:1};
-var SKIP='#pages,.card,#nbPv,iframe,svg,table,select,input,textarea,.cv-prev,.cv-page,.nbrep .rp-av,[contenteditable="true"],#nb194Menu,.nbmc,.nbid,.nbc';
+var SKIP='#pages,.card,#nbPv,iframe,svg,table,select,input,textarea,.cv-prev,.cv-page,.nbrep .rp-av,[contenteditable="true"],#nb194Menu,.nbmc,.nbid,.nbc,.nbh';
 var FIXED=[], SEEN=new WeakSet();
 function revert(){ SEEN=new WeakSet(); FIXED.forEach(function(el){ try{ el.style.removeProperty('color'); el.style.removeProperty('-webkit-text-fill-color'); el.removeAttribute('data-nbcx'); }catch(e){} }); FIXED=[]; }
 function ownText(el){ for(var n=el.firstChild;n;n=n.nextSibling){ if(n.nodeType===3&&/[؀-ۿA-Za-z0-9٠-٩]{2}/.test(n.textContent)) return true; } return false; }
@@ -64684,6 +64690,220 @@ var w=function(row,rec){
 };
 Object.keys(o).forEach(function(k){ try{ w[k]=o[k]; }catch(e){} });
 window.gbCompute56=w;
+})();
+</script>
+
+
+<script>
+/* ===== 1.99.203: «ترقيم القاعات الامتحانية» — قسم الامتحانات =====
+   ورقة A4 عمودية مزخرفة لكل قاعة من قاعات خارطة الجلوس: شعار المدرسة واسمها، «القاعة»، رقم القاعة، «للعام الدراسي» والسنة.
+   تُحوَّل كل ورقة إلى صورة عالية الدقة قبل الطباعة/PDF فتخرج مطابقة للمعاينة على الحاسوب والأندرويد. لا يظهر للتفعيل الدائم. */
+(function(){
+'use strict';
+if(window.__nbHalls203) return; window.__nbHalls203=1;
+if(/[?&]app=teacher/.test(location.search)) return;
+function pro(){ try{ return typeof window.nbProOn==='function'?!!window.nbProOn():true; }catch(e){ return false; } }
+function ar(v){ try{ return toArabicDigits(String(v==null?'':v)); }catch(e){ return String(v==null?'':v); } }
+function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function sch(){ try{ return APP.school||{}; }catch(e){ return {}; } }
+function seat(){ try{ return EXAMS_STATE.seating||{}; }catch(e){ return {}; } }
+var S={theme:'royal',type:true};
+try{ var sv=JSON.parse(localStorage.getItem('nbHalls203')||'{}'); if(sv.theme) S.theme=sv.theme; if(sv.type===false) S.type=false; }catch(e){}
+function keep(){ try{ localStorage.setItem('nbHalls203',JSON.stringify(S)); }catch(e){} }
+/* عدد القاعات من خارطة الجلوس: المولَّدة الآن، ثم التوزيع اليدوي، ثم الإعداد المحفوظ */
+function hallCount(){
+  try{ var P=window.__nbSeatPlan; if(P&&P.halls&&P.halls.length){ var n=P.halls.length; if(P.c&&P.c.hallNotes){ n=0; P.halls.forEach(function(g){ if(g&&g.length) n++; }); } if(n>0) return n; } }catch(e){}
+  try{ var M=EXAMS_STATE.seatingManual; if(M&&M.on&&Array.isArray(M.halls)&&M.halls.length) return M.halls.length; }catch(e){}
+  var c=parseInt(seat().hallCount,10); return c>0?c:0;
+}
+function year(){ var y=String(seat().academicYear||'').trim(); if(!y){ try{ y=String((EXAMS_STATE.monthly||{}).academicYear||'').trim(); }catch(e){} } return y; }
+function typeLabel(){ return {mid:'امتحانات نصف السنة',final:'امتحانات نهاية السنة',second:'امتحانات الدور الثاني',third:'امتحانات الدور الثالث'}[seat().examType]||''; }
+var ORD=['','الأولى','الثانية','الثالثة','الرابعة','الخامسة','السادسة','السابعة','الثامنة','التاسعة','العاشرة','الحادية عشرة','الثانية عشرة','الثالثة عشرة','الرابعة عشرة','الخامسة عشرة','السادسة عشرة','السابعة عشرة','الثامنة عشرة','التاسعة عشرة','العشرون'];
+
+function corner(){ return '<svg viewBox="0 0 120 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round">'+
+  '<path d="M6 6H96M6 6V96" stroke-width="3.2"/><path d="M15 15H70M15 15V70" stroke-width="1.4"/>'+
+  '<path d="M15 15C40 18 52 8 74 12C64 22 56 34 34 34C34 56 22 64 12 74C8 52 18 40 15 15Z" stroke-width="1.6"/>'+
+  '<path d="M28 28C46 30 56 24 66 30M28 28C30 46 24 56 30 66" stroke-width="1.2"/>'+
+  '<path d="M80 12c8-6 16-4 22 2c-8 0-14 3-18 8M12 80c-6 8-4 16 2 22c0-8 3-14 8-18" stroke-width="1.3"/></g>'+
+  '<g fill="currentColor"><circle cx="15" cy="15" r="4.6"/><circle cx="96" cy="6" r="3"/><circle cx="6" cy="96" r="3"/><path d="M40 40l5-9 5 9-5 9z"/><circle cx="70" cy="15" r="2.2"/><circle cx="15" cy="70" r="2.2"/></g></svg>'; }
+function flourish(w){ return '<svg class="flo" viewBox="0 0 300 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><path d="M10 12H120M180 12H290" stroke-width="1.6"/><path d="M120 12c10-10 20-10 30 0c10 10 20 10 30 0" stroke-width="2"/><path d="M120 12c10 10 20 10 30 0c10-10 20-10 30 0" stroke-width="1.2"/></g><g fill="currentColor"><path d="M150 4l5 8-5 8-5-8z"/><circle cx="10" cy="12" r="2.6"/><circle cx="290" cy="12" r="2.6"/></g></svg>'; }
+function laurel(side){ var cx=60, cy=60, R=50, el='', stem='';
+  for(var k=0;k<=12;k++){ var a=(96+k*11.5)*Math.PI/180, x=cx+R*Math.cos(a), y=cy+R*Math.sin(a), tg=(96+k*11.5)+90; stem+=(k?'L':'M')+x.toFixed(1)+' '+y.toFixed(1); if(!k) continue;
+    [-38,38].forEach(function(d){ var ang=(tg+d+180)*Math.PI/180, ox=x+5.6*Math.cos(ang), oy=y+5.6*Math.sin(ang); el+='<ellipse cx="'+ox.toFixed(1)+'" cy="'+oy.toFixed(1)+'" rx="5.8" ry="2.2" transform="rotate('+(tg+d).toFixed(1)+' '+ox.toFixed(1)+' '+oy.toFixed(1)+')"/>'; }); }
+  return '<svg class="lau'+(side>0?' r':'')+'" viewBox="0 0 120 120" aria-hidden="true"><path d="'+stem+'" fill="none" stroke="currentColor" stroke-width="1.4"/><g fill="currentColor">'+el+'</g></svg>'; }
+
+var CCSS=
+'.nbh{position:relative;width:210mm;height:297mm;overflow:hidden;box-sizing:border-box;direction:rtl;font-family:"Noto Kufi Arabic Embedded","Noto Kufi Arabic",Tahoma,sans-serif;color:#1d1a14;-webkit-print-color-adjust:exact;print-color-adjust:exact;background:var(--nbh-band)}'+
+'.nbh *{box-sizing:border-box}.nbh .pat{position:absolute;inset:0;opacity:.17;background:var(--nbh-pat)}'+
+'.nbh .in{position:absolute;inset:9mm;background:var(--nbh-paper);border-radius:3mm;box-shadow:0 0 0 1.2mm var(--nbh-g1),0 0 0 2.2mm var(--nbh-band2),0 0 0 2.9mm var(--nbh-g2),inset 0 0 0 1.8mm var(--nbh-paper),inset 0 0 0 2.4mm var(--nbh-g1),inset 0 0 0 4mm var(--nbh-paper),inset 0 0 0 4.4mm var(--nbh-g2)}'+
+'.nbh .in:before{content:"";position:absolute;inset:0;border-radius:3mm;background:var(--nbh-wm);opacity:.6}'+
+'.nbh .co{position:absolute;width:32mm;height:32mm;color:var(--nbh-orn)}.nbh .co svg{width:100%;height:100%;display:block}'+
+'.nbh .co.a{top:5.5mm;right:5.5mm;transform:scaleX(-1)}.nbh .co.b{top:5.5mm;left:5.5mm}.nbh .co.c{bottom:5.5mm;right:5.5mm;transform:rotate(180deg)}.nbh .co.d{bottom:5.5mm;left:5.5mm;transform:scaleY(-1)}'+
+'.nbh .ct{position:absolute;inset:19mm 18mm 15mm;display:flex;flex-direction:column;align-items:center;text-align:center}'+
+'.nbh .lg{width:36mm;height:36mm;border-radius:50%;background:#fff;display:grid;place-items:center;overflow:hidden;box-shadow:0 0 0 1mm var(--nbh-g1),0 0 0 2mm #fff,0 0 0 2.6mm var(--nbh-g2),0 2mm 5mm rgba(0,0,0,.25);font-size:18mm}.nbh .lg img{width:100%;height:100%;object-fit:contain}'+
+'.nbh .sn{margin-top:4.5mm;font-size:24px;font-weight:900;color:var(--nbh-ink);line-height:1.5}'+
+'.nbh .flo{width:120mm;height:7mm;color:var(--nbh-orn);margin-top:1mm}'+
+'.nbh .tt{margin-top:5mm;font-size:66px;font-weight:900;line-height:1.3;background:var(--nbh-tt);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 .6mm .5mm rgba(0,0,0,.2))}'+
+'.nbh .md{position:relative;width:108mm;height:108mm;margin-top:2mm;flex:0 0 auto}'+
+'.nbh .md .rs{position:absolute;inset:15mm;border-radius:50%;background:repeating-conic-gradient(var(--nbh-g1) 0 6deg,var(--nbh-g2) 6deg 12deg);box-shadow:0 2mm 5mm rgba(0,0,0,.3)}'+
+'.nbh .md .ri{position:absolute;inset:21.5mm;border-radius:50%;background:var(--nbh-seal);box-shadow:inset 0 0 0 1.1mm var(--nbh-g1),inset 0 0 0 2.4mm rgba(255,255,255,.25),inset 0 0 0 3mm var(--nbh-g1);display:flex;align-items:center;justify-content:center}'+
+'.nbh .md .ri b{display:block;font-weight:900;line-height:1;color:#fff;background:var(--nbh-num);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 1mm 1mm rgba(0,0,0,.35));margin-top:-4mm}'+
+'.nbh .md .lau{position:absolute;inset:0;width:100%;height:100%;color:var(--nbh-orn)}.nbh .md .lau.r{transform:scaleX(-1)}'+
+'.nbh .md .st{position:absolute;left:50%;transform:translateX(-50%);color:var(--nbh-g1);font-size:20px;letter-spacing:2.5mm}.nbh .md .st.t{top:1mm}'+
+'.nbh .ord{margin-top:1mm;font-size:19px;font-weight:900;color:var(--nbh-ink2)}'+
+'.nbh .rb{display:inline-block;margin-top:5mm;padding:2mm 16mm;color:#fff;font-size:18px;font-weight:900;background:var(--nbh-rib);clip-path:polygon(0 0,100% 0,94% 50%,100% 100%,0 100%,6% 50%);text-shadow:0 .3mm .6mm rgba(0,0,0,.35)}'+
+'.nbh .yl{margin-top:5mm;font-size:22px;font-weight:900;color:var(--nbh-ink2)}'+
+'.nbh .yr{margin-top:1mm;font-size:38px;font-weight:900;letter-spacing:1px;color:var(--nbh-ink);line-height:1.3}'+
+'.nbh .ft{margin-top:auto;display:flex;flex-direction:column;align-items:center}.nbh .ft .flo{width:90mm}.nbh .ft small{font-size:13px;font-weight:800;color:var(--nbh-ink2);margin-top:1mm}'+
+/* ملكي ذهبي */
+'.nbh.royal{--nbh-band:radial-gradient(120% 80% at 50% 0%,#1d3d78 0%,#0d1f45 55%,#071229 100%);--nbh-band2:#0d1f45;--nbh-pat:repeating-linear-gradient(45deg,#e8c15a 0 1px,transparent 1px 10mm),repeating-linear-gradient(-45deg,#e8c15a 0 1px,transparent 1px 10mm);--nbh-paper:radial-gradient(90% 70% at 50% 45%,#fffdf6 0%,#fdf4dc 70%,#f6e5b8 100%);--nbh-wm:repeating-radial-gradient(circle at 50% 52%,transparent 0 10mm,rgba(212,175,55,.07) 10mm 10.4mm);--nbh-g1:#d4af37;--nbh-g2:#8a6a1f;--nbh-orn:#b8901f;--nbh-ink:#0d1f45;--nbh-ink2:#6b4f12;--nbh-tt:linear-gradient(180deg,#f6e27a 0%,#d4af37 45%,#8a6a1f 100%);--nbh-rib:linear-gradient(135deg,#0d1f45,#24508f);--nbh-seal:radial-gradient(circle at 35% 30%,#2a5aa3,#0d1f45 75%);--nbh-num:linear-gradient(180deg,#fff6c9 0%,#f0d36a 45%,#c9a227 100%)}'+
+/* زمردي فضي */
+'.nbh.emerald{--nbh-band:radial-gradient(120% 80% at 50% 0%,#11695a 0%,#0b3f37 60%,#062722 100%);--nbh-band2:#0b3f37;--nbh-pat:radial-gradient(circle,#dfe6ea 1.1px,transparent 1.3px) 0 0/6mm 6mm;--nbh-paper:radial-gradient(90% 70% at 50% 45%,#ffffff 0%,#f3f7f6 70%,#e1ebe8 100%);--nbh-wm:repeating-linear-gradient(90deg,transparent 0 11mm,rgba(15,118,110,.05) 11mm 11.4mm);--nbh-g1:#d4af37;--nbh-g2:#0f5c50;--nbh-orn:#0f766e;--nbh-ink:#0b3f37;--nbh-ink2:#35505a;--nbh-tt:linear-gradient(180deg,#1aa58d 0%,#0f766e 50%,#0b3f37 100%);--nbh-rib:linear-gradient(135deg,#0b3f37,#14806f);--nbh-seal:radial-gradient(circle at 35% 30%,#1a9c86,#0b3f37 75%);--nbh-num:linear-gradient(180deg,#ffffff 0%,#f1e6b8 55%,#d4af37 100%)}'+
+/* عنابي برونزي */
+'.nbh.ruby{--nbh-band:radial-gradient(120% 80% at 50% 0%,#7a1f35 0%,#4c1022 60%,#2c0813 100%);--nbh-band2:#4c1022;--nbh-pat:repeating-linear-gradient(0deg,#f0b27a 0 1px,transparent 1px 8mm),repeating-linear-gradient(90deg,#f0b27a 0 1px,transparent 1px 8mm);--nbh-paper:radial-gradient(90% 70% at 50% 45%,#fffaf5 0%,#fbeee2 70%,#f2dac4 100%);--nbh-wm:radial-gradient(circle at 50% 52%,rgba(176,98,46,.1) 0 24%,transparent 25% 100%);--nbh-g1:#e3a56b;--nbh-g2:#8c4a20;--nbh-orn:#a8612d;--nbh-ink:#4c1022;--nbh-ink2:#7a3b16;--nbh-tt:linear-gradient(180deg,#f8cfa4 0%,#cd7f32 50%,#7a3b16 100%);--nbh-rib:linear-gradient(135deg,#4c1022,#8f2742);--nbh-seal:radial-gradient(circle at 35% 30%,#a8334f,#4c1022 75%);--nbh-num:linear-gradient(180deg,#fff3e6 0%,#f8cfa4 50%,#e3a56b 100%)}';
+
+function sheetHtml(n,i){
+  var s=sch(), y=year(), t=S.type?typeLabel():'', logo=s.logo?'<img src="'+esc(s.logo)+'" alt="">':'🏫';
+  var fs=String(n).length>1?150:200;
+  return '<div class="nbh '+esc(S.theme)+'" data-i="'+i+'"><div class="pat"></div><div class="in"></div>'+
+    '<div class="co a">'+corner()+'</div><div class="co b">'+corner()+'</div><div class="co c">'+corner()+'</div><div class="co d">'+corner()+'</div>'+
+    '<div class="ct">'+
+      '<div class="lg">'+logo+'</div><div class="sn">'+esc(s.name||'')+'</div>'+flourish()+
+      '<div class="tt">القاعة</div>'+
+      '<div class="md">'+laurel(-1)+laurel(1)+'<div class="st t">✦ ✦ ✦</div><div class="rs"></div><div class="ri"><b style="font-size:'+fs+'px">'+ar(n)+'</b></div></div>'+
+      (ORD[n]?'<div class="ord">القاعة الامتحانية '+ORD[n]+'</div>':'')+
+      (t?'<div class="rb">'+esc(t)+'</div>':'')+
+      (y?'<div class="yl">للعام الدراسي</div><div class="yr">'+esc(ar(y))+'</div>':'')+
+      '<div class="ft">'+flourish()+'<small>إدارة المدرسة</small></div>'+
+    '</div></div>';
+}
+
+/* ---------- الطباعة: صورة لكل ورقة ---------- */
+function kufiFace(){ try{ return '@font-face{font-family:"Noto Kufi Arabic Embedded";src:url("'+KUFI_FONT_DATA+'") format("truetype");font-weight:900;font-style:normal}'; }catch(e){ return ''; } }
+function raster(html,k,comp){
+  return new Promise(function(res,rej){
+    var W=794, H=1123, box=document.createElement('div'); box.innerHTML=html;
+    var inner=''; try{ inner=new XMLSerializer().serializeToString(box.firstElementChild); }catch(e){ return rej(e); }
+    var css=(kufiFace()+'html,body{margin:0;padding:0;background:#fff}'+CCSS).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W+'" height="'+H+'"><foreignObject x="0" y="0" width="'+W+'" height="'+H+'">'+
+      '<html xmlns="http://www.w3.org/1999/xhtml" dir="rtl" lang="ar"><head><style>'+css+'</style></head><body style="margin:0;padding:0;width:'+W+'px;height:'+H+'px;overflow:hidden'+(comp||'')+'">'+inner+'</body></html></foreignObject></svg>';
+    var img=new Image(), done=false, to=setTimeout(function(){ if(!done){ done=true; rej(new Error('timeout')); } },20000);
+    img.onload=function(){ setTimeout(function(){ if(done) return; try{ var cv=document.createElement('canvas'); cv.width=Math.round(W*k); cv.height=Math.round(H*k); var x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,cv.width,cv.height); x.drawImage(img,0,0,cv.width,cv.height);
+      var src=cv.toDataURL('image/jpeg',0.93); done=true; clearTimeout(to); if(src.length<5000) return rej(new Error('empty')); res(src); }catch(e){ done=true; clearTimeout(to); rej(e); } },150); };
+    img.onerror=function(){ if(!done){ done=true; clearTimeout(to); rej(new Error('svg')); } };
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+  });
+}
+function busy(on){ try{ if(on&&window.nbBusyShow) window.nbBusyShow('جاري تجهيز أوراق القاعات…','تُحوَّل كل ورقة إلى صورة مطابقة للمعاينة'); else if(!on&&window.nbBusyHide) window.nbBusyHide(); }catch(e){} }
+function openDoc(body,head,title){
+  var frame=document.createElement('iframe'); frame.style.cssText='position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;background:#fff'; document.body.appendChild(frame);
+  var doc=frame.contentDocument||frame.contentWindow.document; doc.open();
+  doc.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>'+esc(title)+'</title><style>@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#fff}'+head+'</style></head><body>'+body+'</body></html>');
+  doc.close(); setTimeout(function(){ if(frame.parentNode) frame.remove(); },180000); return {frame:frame,doc:doc};
+}
+function launch(o,wait){ var go=false; function f(){ if(go) return; go=true; try{ printIframeNow(o.frame); }catch(e){ alert('تعذرت الطباعة.'); } }
+  var ims=[].slice.call(o.doc.images); Promise.all(ims.map(function(im){ return im.complete?1:new Promise(function(r){ im.onload=r; im.onerror=r; }); })).then(function(){ setTimeout(f,wait||200); }); setTimeout(f,4000); }
+function printHtml(nums,title){
+  var o=openDoc(nums.map(function(n,i){ return '<div class="nbc-page">'+sheetHtml(n,i)+'</div>'; }).join(''),kufiFace()+CCSS+'.nbc-page{width:210mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page}.nbc-page:last-child{page-break-after:auto;break-after:auto}',title);
+  launch(o,600);
+}
+function printSheets(nums){
+  if(!nums.length){ alert('لا توجد قاعات — أنشئ خارطة الجلوس أولاً أو حدّد عدد القاعات فيها.'); return; }
+  var title='ترقيم القاعات الامتحانية', k=2;
+  if(typeof window.nbFoProbe!=='function'){ printHtml(nums,title); return; }
+  busy(true);
+  window.nbFoProbe(k).then(function(p){
+    if(p===null) throw new Error('fo');
+    var comp=(window.nbFoCss?window.nbFoCss(k):'')||'', out=[], i=0;
+    function next(){ if(i>=nums.length) return Promise.resolve(); var n=nums[i], q=i; i++; return raster(sheetHtml(n,q),k,comp).then(function(src){ out.push(src); return next(); }); }
+    return next().then(function(){ return out; });
+  }).then(function(imgs){
+    busy(false);
+    launch(openDoc(imgs.map(function(src){ return '<div class="nbcp nbc-page"><img src="'+src+'" alt=""></div>'; }).join(''),
+      '.nbcp{width:210mm;height:297mm;overflow:hidden;page-break-after:always;break-after:page}.nbcp:last-child{page-break-after:auto;break-after:auto}.nbcp img{display:block;width:210mm;height:297mm}',title));
+  }).catch(function(e){ busy(false); try{ console.warn('nbHalls raster',e); }catch(_){} printHtml(nums,title); });
+}
+function nums(){ var n=hallCount(), a=[]; for(var i=1;i<=n;i++) a.push(i); return a; }
+window.nbHallsPrint=function(i){ var a=nums(); printSheets(i==null?a:a.slice(+i,+i+1)); };
+
+/* ---------- الواجهة ---------- */
+var VCSS='#view-nb-halls .nbhs-hero{background:linear-gradient(135deg,#0d1f45,#24508f 60%,#c9a227 160%);color:#fff;border-radius:22px;padding:18px 20px;margin-bottom:14px;box-shadow:0 10px 26px rgba(13,31,69,.25)}#view-nb-halls .nbhs-hero h2{margin:0 0 6px;font-size:22px}#view-nb-halls .nbhs-hero p{margin:0;opacity:.92;font-size:13.5px;line-height:1.8}'+
+  '#view-nb-halls .nbhs-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;background:var(--surface,#fff);border-radius:18px;padding:12px 14px;box-shadow:0 4px 14px rgba(15,23,42,.06);margin-bottom:14px}'+
+  '#view-nb-halls .nbhs-bar label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:800}#view-nb-halls .nbhs-bar select{min-width:150px;padding:8px 10px;border-radius:12px;border:1px solid rgba(100,116,139,.35);font:inherit;font-weight:700}'+
+  '#view-nb-halls .nbhs-n{font-size:13.5px;font-weight:800;padding:9px 12px;border-radius:12px;background:rgba(201,162,39,.14);color:#6b4f12}#view-nb-halls .nbhs-sp{flex:1}'+
+  '#view-nb-halls .nbhs-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}'+
+  '#view-nb-halls .nbhs-i{position:relative;border-radius:10px;overflow:hidden;box-shadow:0 6px 18px rgba(15,23,42,.18);background:#eee;aspect-ratio:210/297}#view-nb-halls .nbhs-z{position:absolute;top:0;right:0;transform-origin:top right}'+
+  '#view-nb-halls .nbhs-p{position:absolute;left:8px;bottom:8px;z-index:3;border:0;border-radius:999px;padding:6px 11px;font:inherit;font-size:12px;font-weight:900;background:rgba(255,255,255,.94);color:#1f2937;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}'+
+  '#view-nb-halls .nbhs-e{background:var(--surface,#fff);border-radius:18px;padding:26px;text-align:center;font-weight:800;line-height:2}'+
+  'html[data-ui-skin^="night"] #view-nb-halls .nbhs-n{color:#ffd27a}';
+function vcss(){ if(document.getElementById('nbHalls203Css')) return; var s=document.createElement('style'); s.id='nbHalls203Css'; s.textContent=VCSS+CCSS.replace(/(^|\})\s*\.nbh/g,'$1#view-nb-halls .nbh'); document.head.appendChild(s); }
+function fit(box){ [].forEach.call(box.querySelectorAll('.nbhs-i'),function(it){ var z=it.querySelector('.nbhs-z'), c=z&&z.firstElementChild; if(!c) return; z.style.transform='scale('+(it.clientWidth/(c.offsetWidth||794))+')'; }); }
+function opt(v,t,sel){ return '<option value="'+esc(v)+'"'+(String(v)===String(sel)?' selected':'')+'>'+esc(t)+'</option>'; }
+function render(){
+  vcss();
+  var el=document.getElementById('view-nb-halls');
+  if(!el){ el=document.createElement('div'); el.className='view wide'; el.id='view-nb-halls'; var ref=document.getElementById('view-exams'); if(ref&&ref.parentNode) ref.parentNode.insertBefore(el,ref.nextSibling); else document.body.appendChild(el); }
+  var A=nums(), tl=typeLabel();
+  el.innerHTML='<div class="module-shell">'+
+    '<div class="nbhs-hero"><h2>🚪 ترقيم القاعات الامتحانية</h2><p>ورقة A4 مزخرفة لكل قاعة من قاعات خارطة الجلوس — شعار المدرسة واسمها ورقم القاعة والعام الدراسي، جاهزة للتعليق على باب القاعة.</p></div>'+
+    '<div class="nbhs-bar"><span class="nbhs-n">عدد القاعات في خارطة الجلوس: <b>'+ar(A.length)+'</b>'+(year()?' · العام الدراسي '+esc(ar(year())):'')+'</span>'+
+      '<label>التصميم<select data-h="theme">'+opt('royal','👑 ملكي ذهبي',S.theme)+opt('emerald','💎 زمردي',S.theme)+opt('ruby','🌹 عنابي',S.theme)+'</select></label>'+
+      (tl?'<label>سطر نوع الامتحان<select data-h="type">'+opt('1','يظهر: «'+tl+'»',S.type?'1':'0')+opt('0','لا يظهر',S.type?'1':'0')+'</select></label>':'')+
+      '<span class="nbhs-sp"></span>'+(A.length?'<button type="button" class="material-btn" onclick="nbHallsPrint()">🖨️ طباعة / PDF كل الأوراق ('+ar(A.length)+')</button>':'')+
+      '<button type="button" class="material-btn secondary" onclick="appGoBack()">رجوع</button></div>'+
+    (A.length?'<div class="nbhs-g">'+A.map(function(n,i){ return '<div class="nbhs-i"><div class="nbhs-z">'+sheetHtml(n,i)+'</div><button type="button" class="nbhs-p" onclick="nbHallsPrint('+i+')">🖨️ القاعة '+ar(n)+'</button></div>'; }).join('')+'</div>'
+      :'<div class="nbhs-e">لا توجد قاعات بعد.<br>افتح «خارطة الجلوس» وحدّد عدد القاعات ثم أنشئ الخارطة، وارجع هنا.</div>')+
+  '</div>';
+  el.querySelectorAll('[data-h]').forEach(function(s){ s.addEventListener('change',function(){ var k=s.getAttribute('data-h'); if(k==='theme') S.theme=s.value; else S.type=s.value==='1'; keep(); render(); }); });
+  var g=el.querySelector('.nbhs-g'); if(g) requestAnimationFrame(function(){ fit(g); });
+}
+window.openExamHallNumbers=function(){ if(!pro()) return; render(); try{ navigateTo('view-nb-halls',{page:'hall-numbers'}); }catch(e){} };
+window.addEventListener('resize',function(){ var g=document.querySelector('#view-nb-halls .nbhs-g'); if(g) fit(g); });
+function addTile(){
+  var el=document.getElementById('view-exams'), grid=el&&el.querySelector('.exams-home-grid'); if(!grid) return;
+  var old=grid.querySelector('.nbh-tile');
+  if(!pro()){ if(old) old.remove(); return; }
+  if(old) return;
+  var b=document.createElement('button'); b.className='exam-module-card nbh-tile'; b.setAttribute('onclick','openExamHallNumbers()');
+  b.innerHTML='<span class="emc-icon">🚪</span><h3>ترقيم القاعات الامتحانية</h3><p>ورقة مزخرفة لكل قاعة من خارطة الجلوس — رقم القاعة والعام الدراسي وشعار المدرسة، للطباعة أو PDF.</p>';
+  grid.appendChild(b);
+}
+if(typeof window.renderExamsHome==='function'){ var oh=window.renderExamsHome; window.renderExamsHome=function(){ var r=oh.apply(this,arguments); try{ addTile(); }catch(e){} return r; }; try{ renderExamsHome=window.renderExamsHome; }catch(e){} }
+setTimeout(function(){ try{ addTile(); }catch(e){} },300);
+})();
+</script>
+
+<script>
+/* 1.99.204 — تمييز عنوان «الامتحانات» في القوائم الرئيسية (CSS فقط، بلا تغيير في الحجم أو الوظيفة) */
+(function(){
+  try{
+    if(document.getElementById('nbExHl204')) return;
+    var X='.ds-nav button[onclick*="openExamsModule"][onclick*="openExamsModule"],.gnd-links button[onclick*="openExamsModule"][onclick*="openExamsModule"]';
+    function each(suf){ return X.split(',').map(function(s){return 'html body '+s+suf;}).join(','); }
+    var css=''
+    +each('')+'{position:relative!important;isolation:isolate;overflow:hidden!important;'
+      +'background:linear-gradient(100deg,rgba(255,206,84,.26) 0%,rgba(168,85,247,.20) 55%,rgba(255,206,84,.12) 100%)!important;'
+      +'box-shadow:inset 0 0 0 1px rgba(255,214,102,.75),inset 0 1px 0 rgba(255,255,255,.22),0 6px 18px rgba(212,160,23,.28)!important}'
+    +each(':hover')+'{background:linear-gradient(100deg,rgba(255,206,84,.36) 0%,rgba(168,85,247,.28) 55%,rgba(255,206,84,.18) 100%)!important}'
+    +each('.active')+'{box-shadow:inset 0 0 0 1px rgba(255,214,102,.9),inset -3px 0 0 #ffd54f,0 8px 20px rgba(212,160,23,.35)!important}'
+    /* لمعة تعبر العنوان */
+    +each('::before')+'{content:"";position:absolute;top:0;bottom:0;left:-55%;width:38%;z-index:-1;pointer-events:none;'
+      +'background:linear-gradient(100deg,transparent,rgba(255,255,255,.38),transparent);transform:skewX(-22deg);animation:nbExSweep204 5s ease-in-out infinite}'
+    /* الأيقونة الذهبية مع هالة */
+    +each(' .dni')+','+each('>span:first-child')+'{background:linear-gradient(135deg,#fff1a8 0%,#f5c542 45%,#c8860d 100%)!important;color:#5b3a00!important;'
+      +'box-shadow:0 0 0 2px rgba(255,224,130,.45),0 4px 12px rgba(200,134,13,.5)!important;animation:nbExHalo204 2.8s ease-in-out infinite}'
+    /* نجمة صغيرة متلألئة (تختفي عند الاختيار لتظهر نقطة القسم المفتوح) */
+    +each(':not(.active)::after')+'{content:"✦";position:absolute;left:11px;top:50%;width:auto;height:auto;margin:0;transform:translateY(-50%);'
+      +'background:none!important;box-shadow:none!important;border-radius:0;font-size:13px;line-height:1;color:#ffd54f;'
+      +'text-shadow:0 0 8px rgba(255,213,79,.9);animation:nbExTw204 2.2s ease-in-out infinite;pointer-events:none}'
+    +'@keyframes nbExSweep204{0%,62%{left:-55%}100%{left:125%}}'
+    +'@keyframes nbExHalo204{0%,100%{box-shadow:0 0 0 2px rgba(255,224,130,.45),0 4px 12px rgba(200,134,13,.5)}50%{box-shadow:0 0 0 5px rgba(255,224,130,.12),0 4px 16px rgba(200,134,13,.65)}}'
+    +'@keyframes nbExTw204{0%,100%{opacity:.45;transform:translateY(-50%) scale(.8)}50%{opacity:1;transform:translateY(-50%) scale(1.15)}}'
+    +'@media (prefers-reduced-motion:reduce){'+each('::before')+','+each(' .dni')+','+each('>span:first-child')+','+each(':not(.active)::after')+'{animation:none!important}}'
+    +'@media print{'+each('::before')+','+each(':not(.active)::after')+'{display:none!important}}';
+    var st=document.createElement('style'); st.id='nbExHl204'; st.textContent=css;
+    (document.head||document.documentElement).appendChild(st);
+  }catch(e){}
 })();
 </script>
 
