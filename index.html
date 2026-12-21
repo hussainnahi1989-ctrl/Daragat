@@ -19020,7 +19020,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.204";
+  const APP_VERSION = "1.99.208";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -26413,7 +26413,7 @@ try{
 /* ===== nb-qpaper: الكتابة الحرة على ورقة الأسئلة (كل المواد) ===== */
 (function(){
 var DRAFT_KEY='schoolResultsQPaperDraft_v1';
-var QP={id:'',name:'',pages:[],frame:0,sep:false}, lastRange=null, lastImg=null, saveT=null;
+var QP={id:'',name:'',pages:[],frame:0,sep:false,en:false}, lastRange=null, lastImg=null, saveT=null;
 function esc(t){ return (typeof escapeHtml==='function')?escapeHtml(String(t==null?'':t)):String(t==null?'':t); }
 function ar(n){ return typeof toArabicDigits==='function'?toArabicDigits(String(n)):String(n); }
 function store(){ if(typeof EXAMS_STATE==='undefined') return []; if(!Array.isArray(EXAMS_STATE.freePapers)) EXAMS_STATE.freePapers=[]; return EXAMS_STATE.freePapers; }
@@ -26421,7 +26421,15 @@ function persist(){ try{ if(typeof saveExamsState==='function') saveExamsState()
 function year(){ return (window.nbAcademicYear&&window.nbAcademicYear())||(APP.school&&(APP.school.academicYear||APP.school.year))||''; }
 
 /* ---------- القالب الأول للورقة ---------- */
+function headerHtmlEn(){ /* 1.99.206: ترويسة ورقة اللغة الإنكليزية */
+  var sc=APP.school||{}, logo=sc.logo?'<img src="'+sc.logo+'" style="width:22mm;height:22mm;object-fit:contain">':'';
+  return '<table class="qp-head qp-head-en" style="width:100%;border-collapse:collapse;margin-bottom:3mm;direction:ltr"><tr>'+
+    '<td style="width:36%;vertical-align:top;font-weight:700;line-height:1.6;text-align:left">Republic of Iraq<br>Ministry of Education<br>General Directorate of Education in ……<br>'+esc(sc.name||'School name')+'</td>'+
+    '<td style="width:28%;text-align:center;vertical-align:middle">'+logo+'<div style="font-weight:900;font-size:16px;margin-top:2mm">Monthly Exam</div><div style="font-size:12px">Academic Year '+esc(String(year()||'').replace(/[٠-٩]/g,function(c){ return String(c.charCodeAt(0)-1632); }))+'</div></td>'+
+    '<td style="width:36%;vertical-align:top;font-weight:700;line-height:1.6;text-align:left;padding-left:8mm">Subject: English<br>Class: ……………<br>Time: ……………<br>Date: ……………</td></tr></table>';
+}
 function headerHtml(){
+  if(QP.en) return headerHtmlEn()+'<hr class="qp-hr"><p style="text-align:center;font-weight:700">Note: Answer all questions.</p><p><b class="qp-qn">Q1:</b> </p><p><br></p>';
   var sc=APP.school||{}, logo=sc.logo?'<img src="'+sc.logo+'" style="width:22mm;height:22mm;object-fit:contain">':'';
   return '<table class="qp-head" style="width:100%;border-collapse:collapse;margin-bottom:3mm"><tr>'+
     '<td style="width:36%;vertical-align:top;font-weight:700;line-height:1.6">جمهورية العراق<br>وزارة التربية<br>المديرية العامة للتربية في ……<br>'+esc(sc.name||'اسم المدرسة')+'</td>'+
@@ -26449,7 +26457,7 @@ function QPCSS(){ return ''+
 '.qm{direction:ltr;unicode-bidi:isolate;display:inline-block}.qp-en{direction:ltr;text-align:left;unicode-bidi:isolate}'+
 '.qp-mcq{display:grid;grid-template-columns:1fr 1fr;gap:1mm 6mm;margin:1mm 6mm 3mm}.qp-mcq.ltr{direction:ltr;text-align:left}'+
 '.qp-tf{display:flex;justify-content:space-between;gap:4mm}.qp-box{border:.4mm solid #333;border-radius:2mm;padding:2.5mm 3mm;margin:2mm 0}'+
-'.qp-deg{float:left;font-weight:700}.qp-verse{width:100%;margin:2mm 0}.qp-verse td{width:50%;text-align:center;font-weight:700}'+
+'.qp-deg{float:left;font-weight:700}.qp-page.qp-en-pg{direction:ltr!important;text-align:left!important}.qp-en-pg .qp-deg{float:right}.qp-en-pg .qp-num{direction:ltr}.qp-verse{width:100%;margin:2mm 0}.qp-verse td{width:50%;text-align:center;font-weight:700}'+
 '.qp-sys{display:inline-flex;align-items:center;direction:ltr;vertical-align:middle}.qp-sys .br{font-size:2.4em;line-height:1;margin-right:1mm;font-weight:300}.qp-sys .eq{display:flex;flex-direction:column;line-height:1.5}'+
 '.qp-mat{display:inline-block;vertical-align:middle;direction:ltr;margin:0 1mm}.qp-mat .g{display:inline-grid;grid-template-columns:auto auto;gap:.5mm 4mm;padding:.5mm 2mm;border-left:.4mm solid currentColor;border-right:.4mm solid currentColor;border-radius:1.5mm}.qp-mat .g>span{min-width:5mm;text-align:center;outline:none}'+
 '.qp-lim{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;line-height:1;direction:ltr;margin:0 .5mm}.qp-lim .sy{font-size:1.6em}.qp-lim .up,.qp-lim .dn{font-size:.65em;outline:none;min-width:3mm;text-align:center}hr.qp-qsep{border:0;border-top:.35mm solid #555;margin:2.5mm 0}'+'.qp-page img{max-width:100%}.qp-page img.qp-sel{outline:2px dashed #1e88e5}';
@@ -26459,7 +26467,7 @@ var HARAKAT=[['َ','فتحة'],['ُ','ضمة'],['ِ','كسرة'],['ّ','شدة']
 function tabHtml(t){
   var B=function(cmd,label,title){ return '<button type="button" title="'+esc(title||'')+'" onmousedown="event.preventDefault()" onclick="'+cmd+'">'+label+'</button>'; };
   if(t==='file') return B("qpNew()","📄 جديدة","ورقة جديدة")+B("qpSave()","💾 حفظ","حفظ الورقة")+B("qpOpenList()","📂 المحفوظة","فتح أوراقي المحفوظة")+'<span class="sep"></span>'+
-    B("qpAddPage()","➕ ورقة","إضافة ورقة")+B("qpDelPage()","🗑️ حذف الورقة","حذف الورقة الحالية")+'<span class="sep"></span>'+B("qpPrint(false)","🖨️ طباعة","طباعة")+B("qpPrint(true)","📄 PDF","تصدير PDF")+
+    B("qpAddPage()","➕ ورقة","إضافة ورقة")+B("qpDelPage()","🗑️ حذف الورقة","حذف الورقة الحالية")+'<span class="sep"></span>'+B("qpPrint(false)","🖨️ طباعة","طباعة")+B("qpPrint(true)","📄 PDF","تصدير PDF")+'<span class="sep"></span>'+B("qpToggleEn()",QP.en?"🇬🇧 English ✓":"🇬🇧 ورقة إنكليزية",QP.en?"إرجاع الورقة إلى العربية":"ورقة اللغة الإنكليزية: من اليسار إلى اليمين، ترويسة إنكليزية، Q1 وA B والدرجة على اليمين")+
     '<span class="sep"></span><span class="lbl">إطار الصفحات:</span><select onchange="qpSetFrame(this.value)">'+FRAMES.map(function(f,i){ return '<option value="'+i+'"'+((QP.frame||0)===i?' selected':'')+'>'+f[0]+'</option>'; }).join('')+'</select>'+
     '<label style="display:inline-flex;gap:5px;align-items:center;font-size:13px;font-weight:700;margin:0 4px"><input type="checkbox" '+(QP.sep?'checked':'')+' onchange="qpToggleSep(this.checked)"> خط بين الأسئلة</label>'+
     '<span class="sep"></span><span class="lbl">الاسم:</span><input id="qpName" type="text" placeholder="اسم الورقة" style="min-height:38px;border:1px solid var(--skin-border,#cfd6e0);border-radius:9px;padding:0 9px;background:transparent;color:inherit;font-family:inherit;width:170px" value="'+esc(QP.name)+'">';
@@ -26493,7 +26501,7 @@ function tabHtml(t){
   if(t==='ar') return HARAKAT.map(function(h){ return B("qpIns('"+h[0]+"')",'ـ'+h[0],h[1]); }).join('')+'<span class="sep"></span>'+
     B("qpVerse()","بيت شعر","صدر وعجز")+B("qpIns('« »')","« »","علامتا تنصيص")+B("qpIns('﴿ ﴾')","﴿ ﴾","قوسا آية")+B("qpIns('؛')","؛","")+B("qpIns('؟')","؟","")+B("qpIns('،')","،","")+
     '<span class="sep"></span>'+B("qpSnippet('أعرب ما تحته خط:')","أعرب","")+B("qpSnippet('استخرج من النص:')","استخرج","")+B("qpSnippet('املأ الفراغات بما يناسب:')","املأ الفراغ","")+B("qpSnippet('صحح الخطأ في ما يأتي:')","صحح الخطأ","")+B("qpIrab()","جدول إعراب","")+B("qpSnippet('اقرأ النص الآتي ثم أجب عما يليه:')","اقرأ النص","")+B("qpSnippet('ضع علامة (✓) أمام العبارة الصحيحة وعلامة (✗) أمام الخاطئة:')","✓ ✗","")+B("qpSnippet('اكتب ما يُملى عليك:')","إملاء","")+B("qpIns('✓')","✓","")+B("qpIns('✗')","✗","");
-  if(t==='en') return B("qpEnPara()","¶ English","فقرة إنكليزية")+B("qpMcq('en')","Choose a b c d","")+B("qpMatch('en')","Match A ⇄ B","")+B("qpIns('<span class=&quot;qm&quot;>________</span>&nbsp;')","Blank ___","")+
+  if(t==='en') return B("qpToggleEn()",QP.en?"🇬🇧 English paper ✓":"🇬🇧 ورقة إنكليزية كاملة",QP.en?"إرجاع الورقة إلى العربية":"تحويل الورقة كلها إلى الإنكليزية")+'<span class="sep"></span>'+B("qpEnPara()","¶ English","فقرة إنكليزية")+B("qpMcq('en')","Choose a b c d","")+B("qpMatch('en')","Match A ⇄ B","")+B("qpIns('<span class=&quot;qm&quot;>________</span>&nbsp;')","Blank ___","")+
     '<span class="sep"></span>'+['Choose the correct answer:','Fill in the blanks:','Answer the following questions:','Write True or False:','Rewrite the sentences correctly:','Read the passage and answer:','Complete the dialogue:','Put the words in order:'].map(function(x){ return B("qpEnSnippet('"+x+"')",x.split(' ').slice(0,2).join(' ')+'…',x); }).join('')+'<span class="sep"></span>'+B("qpWordBox()","Word box","صندوق كلمات")+B("qpDialogue()","Dialogue","")+B("qpLetterLines()","Letter","")+B("qpEnSnippet('Underline the correct word:')","Underline","")+B("qpEnSnippet('Circle the odd word out:')","Odd one","")+B("qpEnSnippet('Correct the verbs between brackets:')","Verbs","")+B("qpEnSnippet('Translate into Arabic:')","Translate","");
   return '';
 }
@@ -26514,7 +26522,23 @@ function makePage(html){
   return p;
 }
 function pages(){ return [].slice.call(document.querySelectorAll('#qpPages .qp-page')); }
-function number(){ applyFrames(); pages().forEach(function(p,i,a){ var n=p.querySelector('.qp-num'); if(!n){ n=document.createElement('div'); n.className='qp-num'; n.contentEditable='false'; p.appendChild(n); } n.textContent='صفحة '+ar(i+1)+' من '+ar(a.length); }); }
+function applyEn(){ pages().forEach(function(p){ p.classList.toggle('qp-en-pg',!!QP.en); }); }
+window.qpToggleEn=function(){
+  QP.en=!QP.en; var ps=pages(), en=QP.en, W=function(s){ return String(s).replace(/[٠-٩]/g,function(c){ return String(c.charCodeAt(0)-1632); }); };
+  var AR=['أ','ب','ج','د','هـ','و'], EN=['A','B','C','D','E','F'];
+  /* تحويل ذكي لما كُتب: الترويسة وأرقام الأسئلة والفروع والدرجات وملاحظة الترويسة */
+  ps.forEach(function(p){
+    p.querySelectorAll('table.qp-head').forEach(function(h){ var t=document.createElement('template'); t.innerHTML=en?headerHtmlEn():headerHtml().split('<hr class="qp-hr">')[0]; var nh=t.content.firstChild; if(nh) h.parentNode.replaceChild(nh,h); });
+    p.querySelectorAll('p').forEach(function(x){ var s=x.textContent.trim(); if(en&&s==='ملاحظة: أجب عن جميع الأسئلة') x.textContent='Note: Answer all questions.'; else if(!en&&s==='Note: Answer all questions.') x.textContent='ملاحظة: أجب عن جميع الأسئلة'; });
+    p.querySelectorAll('.qp-brn').forEach(function(b){ var k=(en?AR:EN).indexOf(b.textContent.replace(/[)\s]/g,'')); if(k>=0) b.textContent=(en?EN:AR)[k]+') '; var pp=b.closest('p'); if(pp){ pp.style.paddingLeft=en?'6mm':''; pp.style.paddingRight=en?'':'6mm'; } });
+    p.querySelectorAll('.qp-deg').forEach(function(d){ var m=W(d.textContent).match(/\d+(\.\d+)?/); if(!m) return; d.textContent=en?'( '+m[0]+' '+(m[0]==='1'?'Mark':'Marks')+' )':'( '+ar(m[0])+' درجات )'; });
+  });
+  document.querySelectorAll('#qpPages .qp-qn').forEach(function(q,i){ q.textContent=en?'Q'+(i+1)+':':'س'+ar(i+1)+'/'; });
+  number(); scheduleSave();
+  var tb=document.querySelector('.qp-tab.on'); if(tb&&typeof window.qpTab==='function') window.qpTab(tb);
+  if(window.nbAppToast) window.nbAppToast(en?'🇬🇧 ورقة إنكليزية: من اليسار إلى اليمين، Q1 وA B والدرجة على اليمين':'ع ورقة عربية');
+};
+function number(){ applyFrames(); applyEn(); pages().forEach(function(p,i,a){ var n=p.querySelector('.qp-num'); if(!n){ n=document.createElement('div'); n.className='qp-num'; n.contentEditable='false'; p.appendChild(n); } n.textContent=QP.en?'Page '+(i+1)+' of '+a.length:'صفحة '+ar(i+1)+' من '+ar(a.length); }); }
 function fitZoom(){ var host=document.getElementById('qpPages'); if(!host) return; var w=host.parentElement.clientWidth||800, need=210*96/25.4+16; host.style.zoom=w<need?String(Math.max(.4,(w-8)/need)):''; }
 window.addEventListener('resize',fitZoom);
 function remember(){ var s=window.getSelection(); if(s.rangeCount){ var r=s.getRangeAt(0); if(r.startContainer&&r.startContainer.nodeType&&closestPage(r.startContainer)) lastRange=r.cloneRange(); } }
@@ -26589,9 +26613,9 @@ window.qpTab=function(b){ document.querySelectorAll('.qp-tab').forEach(function(
 /* ---------- إدراج ذكي ---------- */
 function qCount(){ return document.querySelectorAll('#qpPages .qp-qn').length; }
 var ORD=['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر'];
-window.qpQuestion=function(){ var n=qCount()+1; ins((QP.sep&&n>1?'<hr class="qp-qsep">':'')+'<p><b class="qp-qn">س'+ar(n)+'/</b> &nbsp;</p>'); };
-window.qpBranch=function(){ var L=['أ','ب','ج','د','هـ','و']; window.__qpBr=((window.__qpBr||0)%L.length); ins('<p style="padding-right:6mm"><b>'+L[window.__qpBr++]+') </b>&nbsp;</p>'); };
-window.qpDegree=function(){ var d=prompt('درجة السؤال:','10'); if(d==null) return; ins('<span class="qp-deg">( '+ar(d)+' درجات )</span>'); };
+window.qpQuestion=function(){ if(QP.en){ var m=qCount()+1; ins((QP.sep&&m>1?'<hr class="qp-qsep">':'')+'<p><b class="qp-qn">Q'+m+':</b> &nbsp;</p>'); return; } var n=qCount()+1; ins((QP.sep&&n>1?'<hr class="qp-qsep">':'')+'<p><b class="qp-qn">س'+ar(n)+'/</b> &nbsp;</p>'); };
+window.qpBranch=function(){ if(QP.en){ var LE=['A','B','C','D','E','F']; window.__qpBr=((window.__qpBr||0)%LE.length); ins('<p style="padding-left:6mm"><b class="qp-brn">'+LE[window.__qpBr++]+') </b>&nbsp;</p>'); return; } var L=['أ','ب','ج','د','هـ','و']; window.__qpBr=((window.__qpBr||0)%L.length); ins('<p style="padding-right:6mm"><b>'+L[window.__qpBr++]+') </b>&nbsp;</p>'); };
+window.qpDegree=function(){ if(QP.en){ var de=prompt('Marks:','10'); if(de==null) return; de=String(de).replace(/[٠-٩]/g,function(c){ return String(c.charCodeAt(0)-1632); }).trim(); ins('<span class="qp-deg">( '+esc(de)+' '+(de==='1'?'Mark':'Marks')+' )</span>'); return; } var d=prompt('درجة السؤال:','10'); if(d==null) return; ins('<span class="qp-deg">( '+ar(d)+' درجات )</span>'); };
 window.qpMcq=function(lang){ var A=lang==='en'?['a','b','c','d']:['أ','ب','ج','د']; ins('<div class="qp-mcq'+(lang==='en'?' ltr':'')+'">'+A.map(function(x){ return '<div>'+(lang==='en'?x+') ':x+') ')+'……………</div>'; }).join('')+'</div><p><br></p>'); };
 window.qpTF=function(){ ins('<p class="qp-tf"><span>…………………………………………………………</span><span>(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</span></p>'); };
 window.qpLines=function(){ var n=parseInt(prompt('عدد أسطر الإجابة:','4'),10)||0; if(n<1) return; ins('<div class="qp-lines" contenteditable="false">'+new Array(Math.min(n,30)+1).join('<div></div>')+'</div><p><br></p>'); };
@@ -26691,12 +26715,12 @@ function scheduleSave(){ clearTimeout(saveT); saveT=setTimeout(function(){ try{ 
 window.qpSave=function(){
   QP.pages=collect(); var nm=document.getElementById('qpName'); QP.name=(nm&&nm.value.trim())||QP.name||prompt('اسم الورقة:','أسئلة '+new Date().toLocaleDateString('ar-IQ'))||'ورقة أسئلة';
   if(nm) nm.value=QP.name; if(!QP.id) QP.id='qp_'+Date.now().toString(36);
-  var list=store(), i=list.findIndex(function(x){ return x.id===QP.id; }), rec=Object.assign({},i>=0?list[i]:{},{id:QP.id,name:QP.name,pages:QP.pages,frame:QP.frame||0,sep:!!QP.sep,updatedAt:Date.now()});
+  var list=store(), i=list.findIndex(function(x){ return x.id===QP.id; }), rec=Object.assign({},i>=0?list[i]:{},{id:QP.id,name:QP.name,pages:QP.pages,frame:QP.frame||0,sep:!!QP.sep,en:!!QP.en,updatedAt:Date.now()});
   if(i>=0) list[i]=rec; else list.unshift(rec); persist();
   try{ localStorage.setItem(DRAFT_KEY,JSON.stringify(QP)); }catch(e){}
   if(window.nbAppToast) window.nbAppToast('✅ تم حفظ الورقة: '+QP.name); else alert('تم حفظ الورقة: '+QP.name);
 };
-window.qpNew=function(){ if(!confirm('بدء ورقة جديدة؟ (احفظ الحالية أولاً إن أردت)')) return; QP={id:'',name:'',pages:[],frame:QP.frame||0,sep:!!QP.sep}; try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} render(); };
+window.qpNew=function(){ if(!confirm('بدء ورقة جديدة؟ (احفظ الحالية أولاً إن أردت)')) return; QP={id:'',name:'',pages:[],frame:QP.frame||0,sep:!!QP.sep,en:!!QP.en}; try{ localStorage.removeItem(DRAFT_KEY); }catch(e){} render(); };
 window.qpOpenList=function(){
   var list=store(), old=document.getElementById('qpListBox'); if(old) old.remove();
   var box=document.createElement('div'); box.id='qpListBox';
@@ -26707,14 +26731,14 @@ window.qpOpenList=function(){
   box.addEventListener('click',function(e){ if(e.target===box) box.remove(); });
   document.body.appendChild(box);
 };
-window.qpLoad=function(id){ var x=store().find(function(y){ return y.id===id; }); if(!x) return; QP={id:x.id,name:x.name,pages:x.pages.slice(),frame:x.frame||0,sep:!!x.sep}; var b=document.getElementById('qpListBox'); if(b) b.remove(); render(); };
+window.qpLoad=function(id){ var x=store().find(function(y){ return y.id===id; }); if(!x) return; QP={id:x.id,name:x.name,pages:x.pages.slice(),frame:x.frame||0,sep:!!x.sep,en:!!x.en}; var b=document.getElementById('qpListBox'); if(b) b.remove(); render(); };
 window.qpDelSaved=function(id){ if(!confirm('حذف هذه الورقة نهائياً؟')) return; var l=store(), i=l.findIndex(function(y){ return y.id===id; }); if(i>=0){ l.splice(i,1); persist(); } qpOpenList(); };
 /* ---------- طباعة و PDF: نفس الورقة كما تظهر ---------- */
 window.qpPrint=function(asPdf){
   var html='<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>'+esc(QP.name||'ورقة أسئلة')+'</title><style>@page{size:A4 portrait;margin:0}*{box-sizing:border-box;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}html,body{margin:0;background:#fff}'+
     '.qp-page{width:210mm;height:297mm;padding:12mm 13mm;overflow:hidden;font-family:Tahoma,Arial,sans-serif;font-size:15px;line-height:1.75;direction:rtl;text-align:right;color:#111;page-break-after:always;break-after:page;position:relative}.qp-page:last-child{page-break-after:auto;break-after:auto}'+
     '.qp-num{position:absolute;bottom:5mm;left:0;right:0;text-align:center;font-size:11px;color:#888}'+QPCSS()+'</style></head><body>'+
-    pages().map(function(p){ var c=p.cloneNode(true); c.removeAttribute('contenteditable'); c.querySelectorAll('[contenteditable]').forEach(function(e){ e.removeAttribute('contenteditable'); }); c.querySelectorAll('.qp-sel').forEach(function(e){ e.classList.remove('qp-sel'); }); return '<div class="qp-page">'+c.innerHTML+'</div>'; }).join('')+'</body></html>';
+    pages().map(function(p){ var c=p.cloneNode(true); c.removeAttribute('contenteditable'); c.querySelectorAll('[contenteditable]').forEach(function(e){ e.removeAttribute('contenteditable'); }); c.querySelectorAll('.qp-sel').forEach(function(e){ e.classList.remove('qp-sel'); }); return '<div class="qp-page'+(QP.en?' qp-en-pg':'')+'">'+c.innerHTML+'</div>'; }).join('')+'</body></html>';
   var f=document.createElement('iframe'); f.style.cssText='position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;background:#fff'; document.body.appendChild(f);
   var d=f.contentDocument; d.open(); d.write(html); d.close();
   setTimeout(function(){ if(asPdf) window.downloadPdfFromPrintFrame(f,(QP.name||'ورقة-أسئلة')+'.pdf',null); else window.printIframeNow(f); },400);
@@ -51383,6 +51407,19 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.208','21 كانون الأول 2026',[
+  ['✏️','اللجنة التدقيقية','تغيير اسم «اللجنة التطبيقية» إلى «اللجنة التدقيقية» في اللجان الامتحانية.']
+ ]],
+ ['1.99.207','21 كانون الأول 2026',[
+  ['👥','اللجان الامتحانية','عنوان جديد في الامتحانات: لجنة الفحص والتدقيق لكل مادة (رئيس وعدد أعضاء تختاره) واللجنة التدقيقية، بأسماء الملاك الثلاثية، معاينة وطباعة أو PDF.']
+ ]],
+ ['1.99.206','21 كانون الأول 2026',[
+  ['🇬🇧','أسئلة اللغة الإنكليزية','ورقة أسئلة الإنكليزي من اليسار إلى اليمين بترويسة إنكليزية وترقيم Q1 وفروع A B والدرجة على اليمين — في إنشاء الأسئلة وفي الكتابة الحرة.']
+ ]],
+ ['1.99.205','21 كانون الأول 2026',[
+  ['📜','محضر الاجتماع','عنوان جديد في الامتحانات: محضر اجتماع الهيئة بتعليمات الامتحانات والقرار ١٣٢ وتوقيع الهيئة بأسماء الملاك، يناسب كل المراحل، ببيانات أو فارغ.'],
+  ['📋','غيابات يوم الامتحان','استمارة غيابات الطلاب/التلاميذ في أيام الامتحان بترويسة المدرسة، ببيانات من الغياب اليومي وجدول الامتحانات والقاعات أو فارغة.']
+ ]],
  ['1.99.204','20 كانون الأول 2026',[
   ['📝','عنوان الامتحانات مميز','عنوان «الامتحانات» في القائمة الرئيسية بإطار ذهبي ولمعة وأيقونة ذهبية متوهجة، دون تغيير حجم القائمة أو ترتيبها.']
  ]],
@@ -55262,7 +55299,7 @@ function bgOf(el){ var L=[], e=el;
     e=e.parentElement; }
   var base={r:255,g:255,b:255,a:1}; for(var i=L.length-1;i>=0;i--) base=blend(L[i],base); return base; }
 var WHITE={r:255,g:255,b:255,a:1}, DARK={r:19,g:33,b:58,a:1};
-var SKIP='#pages,.card,#nbPv,iframe,svg,table,select,input,textarea,.cv-prev,.cv-page,.nbrep .rp-av,[contenteditable="true"],#nb194Menu,.nbmc,.nbid,.nbc,.nbh';
+var SKIP='#pages,.card,#nbPv,iframe,svg,table,select,input,textarea,.cv-prev,.cv-page,.nbrep .rp-av,[contenteditable="true"],#nb194Menu,.nbmc,.nbid,.nbc,.nbh,.nbmm-pg,.nbcm-pg';
 var FIXED=[], SEEN=new WeakSet();
 function revert(){ SEEN=new WeakSet(); FIXED.forEach(function(el){ try{ el.style.removeProperty('color'); el.style.removeProperty('-webkit-text-fill-color'); el.removeAttribute('data-nbcx'); }catch(e){} }); FIXED=[]; }
 function ownText(el){ for(var n=el.firstChild;n;n=n.nextSibling){ if(n.nodeType===3&&/[؀-ۿA-Za-z0-9٠-٩]{2}/.test(n.textContent)) return true; } return false; }
@@ -64904,6 +64941,782 @@ setTimeout(function(){ try{ addTile(); }catch(e){} },300);
     var st=document.createElement('style'); st.id='nbExHl204'; st.textContent=css;
     (document.head||document.documentElement).appendChild(st);
   }catch(e){}
+})();
+</script>
+
+<script>
+/* ===== 1.99.205: قسم الامتحانات — «محضر الاجتماع» و«غيابات الطلاب/التلاميذ في يوم الامتحان» =====
+   • A4 عمودي، يفتح في واجهة المعاينة (قابل للتعديل) ثم طباعة أو PDF.
+   • خياران: ببيانات (من الإعدادات والملاك وجدول الامتحانات والغياب اليومي وخارطة الجلوس والمراقبة) أو فارغة للملء باليد.
+   • لا يظهران للتفعيل الدائم. لا يغيّران أي بيانات؛ الإعدادات الوحيدة المحفوظة في localStorage['nbMm205']. */
+(function(){
+'use strict';
+if(window.__nbMm205) return; window.__nbMm205=1;
+if(/[?&]app=teacher/.test(location.search)) return;
+function ar(v){ try{ return toArabicDigits(String(v==null?'':v)); }catch(e){ return String(v==null?'':v); } }
+function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function stg(){ try{ return currentStage()||''; }catch(e){ return ''; } }
+function pro(){ try{ return typeof window.nbProOn==='function'?!!window.nbProOn():true; }catch(e){ return false; } }
+function gName(g){ return String(g||'').replace(/^\s*الصف\s+/,'').trim(); }
+function nrm(s){ return String(s||'').replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim(); }
+function S(){ try{ var o=JSON.parse(localStorage.getItem('nbMm205')||'{}'); return (o&&typeof o==='object')?o:{}; }catch(e){ return {}; } }
+function setS(k,v){ try{ var o=S(); if(v===undefined||v===''||v===null) delete o[k]; else o[k]=v; localStorage.setItem('nbMm205',JSON.stringify(o)); }catch(e){} }
+function school(){ try{ return String(APP.school.name||'').trim(); }catch(e){ return ''; } }
+function logo(){ try{ return APP.school.logo||''; }catch(e){ return ''; } }
+
+/* ---------- السياق: المرحلة ونوع الامتحان والعام ---------- */
+var TYPES=[['el','الابتدائية'],['basic','الأساسية'],['int','المتوسطة'],['prep','الإعدادية'],['sec','الثانوية'],['prof','المهنية'],['isl','الإسلامية']];
+function autoType(){
+  var st=stg(), nm=nrm(school());
+  if(/اسلامي/.test(nm)&&st!=='elementary') return 'isl';
+  return ({elementary:'el',basic:'basic',intermediate:'int',prep:'prep',secondary:'sec',professional:'prof'})[st]||'el';
+}
+function curType(){ var t=S().type; return (t&&TYPES.some(function(x){ return x[0]===t; }))?t:autoType(); }
+function W(){
+  var t=curType(), P=(t==='el'||t==='basic'), study=''; TYPES.forEach(function(x){ if(x[0]===t) study=x[1]; });
+  return {P:P,study:study,body:P?'التعليمية':'التدريسية',tch:P?'المعلم':'المدرس',tchs:P?'معلمين':'مدرسين',tchF:P?'معلم او معلمة':'مدرس او مدرسة',
+    stu:P?'التلميذ':'الطالب',stus:P?'التلاميذ':'الطلبة',stusN:P?'تلاميذ':'طلبة',staffPl:P?'ومعلمي ومعلمات':'ومدرسي ومدرسات',tchJob:P?'معلم':'مدرس'};
+}
+var EXAMS={mid:'نصف السنة',final:'نهاية السنة',second:'الدور الثاني',third:'الدور الثالث'};
+function autoExam(){ try{ var t=EXAMS_STATE.seating&&EXAMS_STATE.seating.examType; if(EXAMS[t]) return t; }catch(e){} var m=new Date().getMonth()+1; return (m>=11||m<=3)?'mid':'final'; }
+function curExam(){ var t=S().exam; return EXAMS[t]?t:autoExam(); }
+function autoYear(){
+  var y=''; try{ y=(EXAMS_STATE.seating&&EXAMS_STATE.seating.academicYear)||APP.school.academicYear||APP.school.year||''; }catch(e){}
+  if(!y){ var d=new Date(), a=d.getFullYear(), a0=d.getMonth()+1>=9?a:a-1; y=a0+' - '+(a0+1); }
+  var m=String(y).match(/(\d{4})\D+(\d{4})/); return m?m[1]+' - '+m[2]:String(y);
+}
+function curYear(){ return S().year||autoYear(); }
+function yearTxt(){ return ar(curYear())+'م'; }
+function iso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function dayName(d){ try{ return new Date(d+'T12:00:00').toLocaleDateString('ar-IQ',{weekday:'long'}); }catch(e){ return ''; } }
+function dmy(d){ var p=String(d||'').split('-'); return p.length===3?ar(p[2]+' / '+p[1]+' / '+p[0]):''; }
+
+/* ---------- صور الزخرفة (تُرسم مرة واحدة بالـ canvas فتظهر في الطباعة وPDF على كل الأجهزة) ---------- */
+var IMG={};
+function flower(c,x,y,r,col){
+  c.save(); c.translate(x,y);
+  for(var k=0;k<5;k++){ c.rotate(Math.PI*2/5); c.beginPath(); c.ellipse(0,-r*.52,r*.34,r*.5,0,0,Math.PI*2); c.fillStyle=col; c.fill(); c.lineWidth=r*.07; c.strokeStyle='rgba(255,255,255,.85)'; c.stroke(); }
+  c.beginPath(); c.arc(0,0,r*.24,0,Math.PI*2); c.fillStyle='#fff3fa'; c.fill(); c.beginPath(); c.arc(0,0,r*.12,0,Math.PI*2); c.fillStyle='#c2185b'; c.fill();
+  c.restore();
+}
+function frameImg(){
+  if(IMG.f) return IMG.f;
+  try{
+    var k=6, w=Math.round(194*k), h=Math.round(279*k), cv=document.createElement('canvas'); cv.width=w; cv.height=h; var c=cv.getContext('2d');
+    var r=2.35*k, step=4.6*k, inset=3.4*k, cols=['#e0218a','#c2185b','#ec4fa3'];
+    function edge(x0,y0,x1,y1){ var L=Math.hypot(x1-x0,y1-y0), n=Math.max(1,Math.round(L/step)); for(var i=0;i<=n;i++){ var t=i/n; flower(c,x0+(x1-x0)*t,y0+(y1-y0)*t,r,cols[i%3]); } }
+    edge(inset,inset,w-inset,inset); edge(inset,h-inset,w-inset,h-inset); edge(inset,inset,inset,h-inset); edge(w-inset,inset,w-inset,h-inset);
+    c.strokeStyle='#ad1457'; c.lineWidth=.35*k; c.strokeRect(inset+3.2*k,inset+3.2*k,w-2*(inset+3.2*k),h-2*(inset+3.2*k));
+    IMG.f=cv.toDataURL('image/png');
+  }catch(e){ IMG.f=''; }
+  return IMG.f;
+}
+function ribbonImg(){
+  if(IMG.r) return IMG.r;
+  try{
+    var w=1400,h=300,cv=document.createElement('canvas'); cv.width=w; cv.height=h; var c=cv.getContext('2d'); c.lineJoin='round'; c.lineWidth=7; c.strokeStyle='#111';
+    var Y='#ffd966', Y2='#f6c443';
+    function poly(p,f){ c.beginPath(); c.moveTo(p[0][0],p[0][1]); for(var i=1;i<p.length;i++) c.lineTo(p[i][0],p[i][1]); c.closePath(); c.fillStyle=f; c.fill(); c.stroke(); }
+    poly([[20,40],[330,40],[330,250],[20,250],[190,145]],Y);           /* الذيل الأيسر */
+    poly([[w-20,40],[w-330,40],[w-330,250],[w-20,250],[w-190,145]],Y);
+    poly([[250,70],[330,40],[330,250],[250,280]],Y2);                     /* الطيّة */
+    poly([[w-250,70],[w-330,40],[w-330,250],[w-250,280]],Y2);
+    c.beginPath(); c.moveTo(250,70); c.lineTo(w-250,70); c.lineTo(w-250,280); c.lineTo(250,280); c.closePath();
+    var g=c.createLinearGradient(0,70,0,280); g.addColorStop(0,'#ffe58a'); g.addColorStop(1,'#ffd34d'); c.fillStyle=g; c.fill(); c.stroke();
+    c.lineWidth=5; c.beginPath(); c.moveTo(250,70); c.quadraticCurveTo(222,82,236,104); c.quadraticCurveTo(262,104,250,70); c.stroke();
+    c.beginPath(); c.moveTo(w-250,70); c.quadraticCurveTo(w-222,82,w-236,104); c.quadraticCurveTo(w-262,104,w-250,70); c.stroke();
+    IMG.r=cv.toDataURL('image/png');
+  }catch(e){ IMG.r=''; }
+  return IMG.r;
+}
+
+/* ---------- الصفحة المشتركة ---------- */
+/* مولّد PDF على الحاسوب لا يعكس الأقواس في النص العربي؛ كل قوس يُكتب بشكله المرئي داخل عنصر LTR معزول فيظهر صحيحاً في المتصفح وفي PDF معاً */
+var MIR={'(':')',')':'(','[':']',']':'['};
+function bd(html){ return String(html).split(/(<[^>]*>)/).map(function(x){ if(!x||x.charAt(0)==='<') return x;
+  return x.replace(/[\(\)\[\]]|[.:،]+-?|-(?=\s)(?=[\s\S])/g,function(c,i,all){
+    if(MIR[c]) return '<span class="nbmm-pr">'+MIR[c]+'</span>';
+    if(c==='-'&&!/[٠-٩0-9]$/.test(all.slice(0,i))) return c;   /* الشرطة بين السنتين تبقى كما هي */
+    return '<span class="nbmm-pr">'+c.split('').reverse().join('')+'</span>'; }); }).join(''); }
+var BIS='بِسْمِ اللَّهِ الرَّحْمَنِ الرَّحِيمِ';
+function page(inner,pn,cls){
+  var f=frameImg();
+  return '<section class="nbmm-pg nbmm-page'+(cls?' '+cls:'')+'">'+(f?'<div class="nbmm-frw"><img class="nbmm-fr" src="'+f+'" alt=""></div>':'<div class="nbmm-fr nbmm-frb"></div>')+
+    '<div class="nbmm-in">'+bd(inner)+(pn?'<div class="nbmm-pn">'+bd('[ '+ar(pn)+' ]')+'</div>':'')+'</div></section>';
+}
+function ribbon(t,sm){ var r=ribbonImg(); return '<div class="nbmm-rb'+(sm?' sm':'')+(String(t).length>20?' lg':'')+'">'+(r?'<img src="'+r+'" alt="">':'')+'<b>'+t+'</b></div>'; }
+function blank(v,n){ return v?esc(v):'<span class="nbmm-gap" style="width:'+(n||40)+'mm"></span>'; }
+
+/* ---------- محضر الاجتماع ---------- */
+function staffRows(){
+  var L=[], seen={}, w=W();
+  try{ (typeof STAFF_STATE!=='undefined'&&Array.isArray(STAFF_STATE.staff)?STAFF_STATE.staff:[]).forEach(function(e){
+    if(!e||!String(e.name||'').trim()) return;
+    try{ if(typeof staffPersonKind==='function'&&staffPersonKind(e)!=='teacher') return; }catch(x){}
+    if(/منقول|متقاعد/.test(String(e.status||''))) return;
+    var n=String(e.name).replace(/\s+/g,' ').trim(); try{ if(typeof examThreeName==='function') n=examThreeName(n)||n; }catch(x){}
+    var k=nrm(n); if(seen[k]) return; seen[k]=1;
+    L.push({n:n,j:String(e.jobTitle||'').trim()||w.tchJob});
+  }); }catch(e){}
+  if(!L.length){ try{ ((APP.staff&&APP.staff.list)||[]).forEach(function(e){ if(!e||!e.name) return; var n=String(e.name).trim(), k=nrm(n); if(seen[k]) return; seen[k]=1; L.push({n:n,j:e.role==='admin'?'مدير':w.tchJob}); }); }catch(e){} }
+  var boss=''; try{ boss=String(APP.school.principal||'').trim(); }catch(e){}
+  function rank(x){ var j=nrm(x.j); if(/معاون/.test(j)) return 1; if(/مدير/.test(j)) return 0; return 2; }
+  if(boss&&!L.some(function(x){ return rank(x)===0; })){ var bk=nrm(boss); var hit=L.filter(function(x){ return nrm(x.n)===bk||bk.indexOf(nrm(x.n))===0; })[0]; if(hit) hit.j='مدير المدرسة'; else L.unshift({n:boss,j:'مدير المدرسة'}); }
+  return L.map(function(x,i){ return {n:x.n,j:x.j,r:rank(x),i:i}; }).sort(function(a,b){ return a.r-b.r||a.i-b.i; });
+}
+function mtDate(){ var d=S().mdate; return /^\d{4}-\d{2}-\d{2}$/.test(d||'')?d:iso(new Date()); }
+function minutesPages(o){
+  o=o||{}; var w=W(), ex=EXAMS[curExam()], data=!o.blank, sc=data?school():'', d=data?mtDate():'', pgs=[], pn=0, sel=o.sel||{m:1,d:1,s:1};
+  var exH='امتحانات ( <span class="r">'+esc(ex)+'</span> ) للعام الدراسي '+esc(yearTxt());
+  if(sel.m){
+    var items=[
+      'يتم قراءة نص قرار (١٣٢) لسنة (١٩٩٦) الخاص بالامتحانات ويتم تبليغ بالعقوبات الواردة في نص القرار ويوقع جميع الملاك على ذلك .',
+      'الحضور الى المدرسة قبل نصف ساعة على الاقل قبل بدء الامتحان .',
+      'الحفاظ على الهدوء داخل القاعة الامتحانية ولا يسمح لل'+w.stus.slice(2)+' بالتحدث مع بعضهم داخل القاعة .',
+      'لا يسمح لل'+w.stu.slice(2)+' باصطحاب اي كتاب داخل القاعة الامتحانية .',
+      'لا يجوز للمراقب التحدث مع '+w.stus+' او توضيح اي سؤال من الاسئلة .',
+      'لا يسمح لل'+w.stu.slice(2)+' المتأخر الدخول الى القاعة الامتحانية بعد توزيع الاسئلة الامتحانية .',
+      'لا يجوز ترك القاعة الامتحانية من قبل '+w.tch+' المراقب اثناء تأدية الامتحان مهما كانت الاسباب الا بعد اخبار اللجنة الامتحانية .',
+      'في حالة غش '+w.stu+' في الامتحان وثبت ذلك من قبل '+w.tch+' المراقب وبوجود دليل يتم اخبار اللجنة الامتحانية وبعدها يسحب الدفتر الامتحاني ويحول الى اللجنة الامتحانية .',
+      'لا يجوز الحك والشطب داخل الدفتر الامتحاني في حالة حدوث خطأ وانما يتم التصحيح بالقلم ذي اللون المغاير والرجوع الى اللجنة الامتحانية اثناء عملية تصحيح الدفاتر .',
+      'يمنع قيام '+w.tchF+' بالتصحيح بمكان اخر غير المكان المخصص للتصحيح الا بموافقة اللجنة الامتحانية .',
+      'يتم كتابة اسم المصحح للسؤال وكتابة اسم المدقق داخل الدفتر الامتحاني وعلى الغلاف الخارجي .',
+      'يتم تدقيق الدفاتر الامتحانية من قبل اللجنة الامتحانية بالقلم المغاير اللون واذا دعت الضرورة يتم تشكيل لجنة تدقيقية عليا برئاسة المعاون و'+w.tchs+' عدد ( ٢ ) من ذوي النزاهة والدقة العالية ، وواجب هذه اللجنة تدقيق الدفاتر الامتحانية مع قوائم الدرجات ومقارنتها مع النتائج .',
+      'لا يجوز لغير اعضاء اللجنة الامتحانية توزيع المراقبات والدفاتر الامتحانية من استلام وتسليم ومتابعة المصححين وبخلاف ذلك يتحمل من يقوم بهذا العمل المسؤولية القانونية وفق القرار (١٣٢) لسنة ١٩٩٦ .'
+    ];
+    pgs.push(page('<div class="nbmm-bis">'+BIS+'</div><div class="nbmm-exh">'+exH+'</div>'+ribbon('م/ محضر اجتماع')+
+      '<p class="nbmm-lead">تم عقد اجتماع الهيئة '+w.body+' في مدرسة ( '+blank(sc,60)+' ) بتاريخ ( '+(d?dmy(d):'<span class="nbmm-gap" style="width:30mm"></span>')+' ) في يوم ( '+blank(d?dayName(d):'',22)+' ) وتم توجيه الهيئة '+w.body+' بتعليمات امتحانات ( <span class="r">'+esc(ex)+'</span> ) بالأمور التالية :-<br>وبخلافه يتحمل '+w.tch+' مسؤولية عدم تنفيذ التعليمات :</p>'+
+      '<ol class="nbmm-ol">'+items.map(function(t,i){ return '<li><span class="r">'+ar(i+1)+'/</span> '+t+'</li>'; }).join('')+'</ol>',++pn,'nbmm-p1'));
+  }
+  if(sel.d){
+    pgs.push(page('<div class="nbmm-bis">'+BIS+'</div>'+ribbon('القرار ١٣٢')+'<div class="nbmm-dt r">تاريخ القرار ٩ / رجب / ١٤١٧ هـ &nbsp; ٢٠ / ١١ / ١٩٩٦</div>'+
+      '<div class="nbmm-law">'+
+      '<h4 class="r">اولاً:</h4><p>١- يعاقب بالحبس مدة لا تقل عن سنة ، كل من سرب او افشى او تداول بصورة غير مشروعة اسئلة الامتحانات المدرسية النهائية او اسئلة الامتحانات العامة .</p>'+
+      '<p>٢- تكون العقوبة السجن مدة لا تزيد على السبع سنوات ، اذا كان مرتكب الجريمة في لجان الامتحانات او من واضعي اسئلتها او مكلفاً بنقلها او الحفاظ عليها او بتهيئتها او بتغليفها او بترجمتها .</p>'+
+      '<p>٣- وتكون العقوبة الحبس مدة لا تقل عن سنة اذا كانت الجريمة المنصوص عليها في الفقرتين (١ و٢) من هذا البند قد نشأت عن تقصير او اهمال .</p>'+
+      '<h4 class="r">ثانياً:</h4><p>١- يعاقب بالحبس مدة لا تقل عن سنة ولا تزيد عن ثلاث سنوات كل من ساعد على الغش في الامتحانات المدرسية والنهائية او الامتحانات العامة او سهل القيام بها .</p>'+
+      '<p>٢- لا يسري احكام الفقرة (١) من هذا البند على الطلاب الذين يرتكبون الغش في داخل القاعة الامتحانية وتطبق بحقهم احكام الانظمة المدرسية .</p>'+
+      '<h4 class="r">ثالثاً:</h4><p>١- يعاقب بالسجن مدة لا تزيد عن سبع سنوات كل من تلاعب بالدفاتر او الاوراق المستخدمة في الاجابة على اسئلة الامتحانات المدرسية والامتحانات العامة او بالسجلات المدرسية الخاصة وبدرجاتها ، كتبديل اغلفتها او الكتابة فيها او سحب اوراق منها او اضافة اوراق اليها او تحريف درجاتها او استبدالها .</p>'+
+      '<h4 class="r">رابعاً:</h4><p>تعتبر الجرائم العمدية المنصوص عليها في هذا القرار جرائم مخلة بالشرف .</p>'+
+      '<p><b class="r">خامساً:</b> ينفذ هذا القرار من تاريخ نشره في الجريدة الرسمية .</p></div>',++pn,'nbmm-p2'));
+  }
+  if(sel.s){
+    var R=data?staffRows():[], FIRST=17, NEXT=24, chunks=[], i=0;
+    if(!R.length) R=[{n:'',j:'مدير'},{n:'',j:'معاون'}];
+    chunks.push(R.slice(0,FIRST)); i=FIRST; while(i<R.length){ chunks.push(R.slice(i,i+NEXT)); i+=NEXT; }
+    var seq=0;
+    chunks.forEach(function(ch,ci){
+      var cap=ci?NEXT:FIRST, rows='';
+      for(var k=0;k<cap;k++){ var x=ch[k]; seq++; rows+='<tr><td class="n">'+ar(seq)+'</td><td class="nm">'+(x?esc(x.n):'')+'</td><td>'+(x?esc(x.j):'')+'</td><td></td><td></td></tr>'; }
+      var head=ci?'<div class="nbmm-bis sm">'+BIS+'</div>'+ribbon('توقيع الهيئة '+w.body+' على قرار ١٣٢ (تابع)',1):
+        '<div class="nbmm-bis">'+BIS+'</div>'+ribbon('توقيع الهيئة '+w.body+' على قرار ١٣٢')+'<div class="nbmm-sub r">م/ تعهد</div>'+
+        '<p class="nbmm-lead">نحن الموقعون ادناه مدير ومعاوني '+w.staffPl+' مدرسة ( '+blank(sc,55)+' ) قد اطلعنا على التعليمات الامتحانية للدراسة '+esc(w.study)+' وكذلك اطلعنا على قرار ( ١٣٢ لسنة ١٩٩٦ ) بموجب محضر الاجتماع في يوم ( '+blank(d?dayName(d):'',20)+' ) الموافق ( '+(d?dmy(d):'<span class="nbmm-gap" style="width:28mm"></span>')+' ) لذا اوجب علينا الالتزام بالتعليمات والأنظمة الامتحانية المبلغة الينا في المحضر ولأجله وقعنا .</p>';
+      pgs.push(page(head+'<table class="nbmm-t nbmm-sg'+(ci?' nx':'')+'"><colgroup><col style="width:7%"><col style="width:33%"><col style="width:20%"><col style="width:20%"><col style="width:20%"></colgroup>'+
+        '<thead><tr><th>ت</th><th>الاسم الثلاثي</th><th>العنوان الوظيفي</th><th>التوقيع</th><th>الملاحظات</th></tr></thead><tbody>'+rows+'</tbody></table>',++pn,'nbmm-p3'));
+    });
+  }
+  return pgs;
+}
+
+/* ---------- غيابات يوم الامتحان ---------- */
+var ABS={'غائب':1,'غائب بعذر':1,'مجاز':1,'مجاز بعذر':1};
+var EARLY=/^(الاول|الثاني|الثالث)$/;
+function isEarly(g){ return stg()==='elementary'&&EARLY.test(nrm(gName(g)).replace(/\s*الابتدائي$/,'')); }
+function hasEarlyTab(){ return stg()==='elementary'; }
+function examDays(){
+  var out=[];
+  try{ var M=EXAMS_STATE.monthly||{}; (M.rows||[]).forEach(function(d){ if(d&&!(M.excludedDates&&M.excludedDates[d])&&out.indexOf(d)<0) out.push(d); }); }catch(e){}
+  if(!out.length){ try{ ((EXAMS_STATE.invig&&EXAMS_STATE.invig.days)||[]).forEach(function(D){ if(D&&D.d&&out.indexOf(D.d)<0) out.push(D.d); }); }catch(e){} }
+  return out.sort();
+}
+function subjOf(d,g,sid){
+  try{ var M=EXAMS_STATE.monthly||{}, D=M.subjects&&M.subjects[d]; if(!D) return null;
+    var v=D[g+'@@'+sid]; if(v==null) v=D[g]; if(v==null) return '';
+    var p=monthlySubjectPair(v); return [p.s1,p.s2].filter(Boolean).join(' / '); }catch(e){ return null; }
+}
+function hasSched(){ try{ var M=EXAMS_STATE.monthly||{}; return !!(M.subjects&&Object.keys(M.subjects).length); }catch(e){ return false; } }
+function teacherOf(g,sid,sub){
+  var subs=String(sub||'').split(' / ').filter(Boolean), out=[];
+  subs.forEach(function(s){ var n='';
+    try{ var rec=gbRecord(g,sid,s,false); if(rec&&rec.teacherName) n=rec.teacherName; }catch(e){}
+    if(!n) try{ if(typeof window.nbTeachLoadName==='function') n=window.nbTeachLoadName(g,sid,s)||''; }catch(e){}
+    if(!n) try{ if(window.__UST){ var hit=window.__UST.list().filter(function(t){ return (t.assignments||[]).some(function(a){ return a.grade===g&&String(a.sectionId)===String(sid)&&a.subject===s; }); })[0]; if(hit&&hit.name) n=hit.name; } }catch(e){}
+    if(n&&out.indexOf(n)<0) out.push(n); });
+  return out.join(' / ');
+}
+/* القاعة والقطاع من خارطة الجلوس (المُنشأة الآن أو المعتمدة لجدول المراقبة) */
+function seatOf(stId,g,secLabel){
+  try{ var P=window.__nbSeatPlan; if(P&&P.halls){ var c=P.c||{}, per=Math.max(1,+c.rows||1)*Math.max(1,+c.columns||1);
+    for(var h=0;h<P.halls.length;h++){ var G=P.halls[h]||[]; for(var i=0;i<G.length;i++){ var grp=G[i]||[]; for(var j=0;j<grp.length;j++){ var e=grp[j]; if(e&&e.student&&String(e.student.id)===String(stId)&&e.gradeLabel===g){
+      var s=(window.nbSeatSecOf&&c.layoutV>=2)?window.nbSeatSecOf(c,h,G.length,i):Math.floor(i/per); return {h:h+1,k:(h+1)+'-'+(s+1)}; } } } } } }catch(e){}
+  try{ var A=EXAMS_STATE.invig&&EXAMS_STATE.invig.ap; if(A&&A.halls){ var hs={}, ks=[];
+    A.halls.forEach(function(H){ (H.secs||[]).forEach(function(Sx){ (Sx.cl||[]).forEach(function(C){ if(C.g===g&&(!C.sec||!C.sec.length||C.sec.indexOf(secLabel)>=0)){ hs[H.h]=1; ks.push(H.h+'-'+Sx.s); } }); }); });
+    var hk=Object.keys(hs); if(hk.length===1) return {h:+hk[0],k:ks.length===1?ks[0]:''}; } }catch(e){}
+  return null;
+}
+function invigOf(d,k){
+  if(!k) return '';
+  try{ var I=EXAMS_STATE.invig||{}, D=(I.days||[]).filter(function(x){ return x&&x.d===d; })[0]; if(!D) return '';
+    var a=I.asg&&I.asg[D.id], L=(a&&Array.isArray(a[k]))?a[k]:((I.t&&I.t[k])||[]); return L.filter(Boolean).join(' ، '); }catch(e){ return ''; }
+}
+function gIdx(g){ var i=-1; try{ var L=(typeof gradebookGradeLabels==='function'?gradebookGradeLabels():[])||[]; i=L.indexOf(g); }catch(e){} return i<0?99:i; }
+function absRows(kind){
+  var days=examDays(), dset={}, sched=hasSched(), want=S().aday||'';
+  days.forEach(function(d){ if(!want||want===d) dset[d]=1; });
+  var idx={}; try{ (APP.grades||[]).forEach(function(G){ (G.sections||[]).forEach(function(sec){ (sec.students||[]).forEach(function(st){ if(st&&st.id!=null) idx[G.label+'|'+sec.id+'|'+st.id]={g:G.label,sec:sec,st:st}; }); }); }); }catch(e){}
+  var out=[], seen={};
+  try{ (ATTENDANCE_STATE.records||[]).forEach(function(r){
+    if(!r||!dset[r.date]||!ABS[r.status]) return;
+    var x=idx[r.grade+'|'+r.sectionId+'|'+r.studentId]; if(!x) return;
+    var early=isEarly(x.g); if(hasEarlyTab()&&(kind==='e')!==early) return;
+    try{ if(typeof nbStatSkip==='function'&&nbStatSkip(x.st)) return; }catch(e){}
+    var key=r.date+'|'+x.g+'|'+x.st.id; if(seen[key]) return; seen[key]=1;
+    var sub=subjOf(r.date,x.g,x.sec.id); if(sched&&!sub) return;   /* لا امتحان لهذا الصف في هذا اليوم */
+    var nm=String(x.st.name||'').replace(/\s+/g,' ').trim(); try{ if(typeof examThreeName==='function') nm=examThreeName(nm)||nm; }catch(e){}
+    var cls=gName(x.g)+(x.sec.label?' / '+x.sec.label:''), so=kind==='e'?null:seatOf(x.st.id,x.g,x.sec.label);
+    out.push({d:r.date,nm:nm,cls:cls,sub:sub||'',hall:so?ar(so.h):'',inv:so?invigOf(r.date,so.k):'',tch:kind==='e'?teacherOf(x.g,x.sec.id,sub):'',o:[r.date,gIdx(x.g),String(x.sec.label||''),nm]});
+  }); }catch(e){}
+  return out.sort(function(a,b){ for(var i=0;i<4;i++){ if(a.o[i]<b.o[i]) return -1; if(a.o[i]>b.o[i]) return 1; } return 0; });
+}
+var AK={
+  w:{w:[5,15,21,11,11,8,17,12],cols:function(w){ return ['ت','اليوم والتاريخ','اسم '+w.stu+' الغائب','الصف','المادة','القاعة',w.tch+' المراقب','التوقيع']; },
+     cells:function(r){ return [r?'<span class="dd">'+esc(dayName(r.d))+'<br>'+dmy(r.d)+'</span>':'',r?esc(r.nm):'',r?esc(r.cls):'',r?esc(r.sub):'',r?esc(r.hall):'',r?esc(r.inv):'','']; }},
+  e:{w:[5,25,15,13,12,18,12],cols:function(w){ return ['ت','اسم التلميذ الغائب','اليوم والتاريخ','الصف والشعبة','المادة','اسم معلم المادة','التوقيع']; },
+     cells:function(r){ return [r?esc(r.nm):'',r?'<span class="dd">'+esc(dayName(r.d))+'<br>'+dmy(r.d)+'</span>':'',r?esc(r.cls):'',r?esc(r.sub):'',r?esc(r.tch):'','']; }}
+};
+function absTitle(kind){
+  var w=W(), ex=EXAMS[curExam()];
+  if(kind==='e') return 'استمارة غيابات تلاميذ الصفوف الأولية لامتحانات <span class="r">'+esc(ex)+'</span> '+esc(ar(curYear()));
+  return 'استمارة غيابات '+w.stusN+(hasEarlyTab()?' المواد المشمولة بالتحريري':'')+' لامتحانات <span class="r">'+esc(ex)+'</span> '+esc(ar(curYear()));
+}
+var AROWS=20;
+function absPages(kind,o){
+  o=o||{}; var K=AK[kind], w=W(), R=o.blank?[]:absRows(kind), n=Math.max(1,Math.ceil(R.length/AROWS)), extra=Math.max(0,Math.min(10,+(S().apages||0)));
+  if(o.blank) n=Math.max(1,extra||1);
+  var pgs=[], lg=logo(), sc=school(), seq=0;
+  for(var p=0;p<n;p++){
+    var body='';
+    for(var i=0;i<AROWS;i++){ var r=R[p*AROWS+i]; seq++; body+='<tr><td class="n">'+ar(seq)+'</td>'+K.cells(r).map(function(c,ci){ return '<td class="c'+(ci+1)+'">'+c+'</td>'; }).join('')+'</tr>'; }
+    var head='<div class="nbmm-ah"><div class="lg">'+(lg?'<img src="'+lg+'" alt="">':'')+'</div><div class="mid"><div class="sch">'+(sc?esc(sc):'')+'</div><div class="ttl">'+absTitle(kind)+'</div></div>'+(n>1?'<div class="lg ex"><b>ورقة</b><span>'+ar(p+1)+' / '+ar(n)+'</span></div>':'<div></div>')+'</div>';
+    pgs.push(page(head+'<table class="nbmm-t nbmm-ab nbmm-ab-'+kind+'"><colgroup>'+K.w.map(function(x){ return '<col style="width:'+x+'%">'; }).join('')+'</colgroup><thead><tr>'+K.cols(w).map(function(c){ return '<th>'+esc(c)+'</th>'; }).join('')+'</tr></thead><tbody>'+body+'</tbody></table>'+
+      '<div class="nbmm-asg"><span>اللجنة الامتحانية</span><span>مدير المدرسة'+(o.blank?'':'<br><b>'+esc((function(){ try{ return APP.school.principal||''; }catch(e){ return ''; } })())+'</b>')+'</span></div>',0,'nbmm-pa'));
+  }
+  return pgs;
+}
+
+/* ---------- CSS الطباعة ---------- */
+var PCSS='.nbmm-pg{position:relative;width:194mm;height:279mm;box-sizing:border-box;background:#fff;overflow:hidden;direction:rtl;color:#111;font-family:inherit;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+ '.nbmm-pg *{box-sizing:border-box}.nbmm-pg img{max-width:none;max-height:none}'+
+ '.nbmm-frw{position:absolute;left:1.5mm;top:1.5mm;width:191mm;height:276mm;overflow:hidden}.nbmm-fr{position:absolute;left:0;top:0;width:191mm;height:276mm;display:block}.nbmm-frb{border:4mm double #d81b60}'+
+ '.nbmm-in{position:absolute;left:12mm;right:12mm;top:11mm;bottom:9mm;display:flex;flex-direction:column}'+
+ '.nbmm-pg .r{color:#e00000!important;-webkit-text-fill-color:#e00000!important}'+
+ '.nbmm-bis{text-align:center;font-family:"Amiri","Noto Naskh Arabic","Traditional Arabic","Times New Roman",serif;font-size:22px;font-weight:700;color:#111;margin:0 0 2.5mm;letter-spacing:.5px}.nbmm-bis.sm{font-size:18px;margin-bottom:1mm}'+
+ '.nbmm-exh{text-align:center;font-size:19px;font-weight:900;margin:0 0 2mm}'+
+ '.nbmm-rb{position:relative;width:118mm;height:25.3mm;margin:0 auto 3mm;flex:0 0 auto}.nbmm-rb.sm{width:110mm;height:21mm;margin-bottom:2mm}.nbmm-rb img{position:absolute;left:0;top:0;width:100%;height:100%}'+
+ '.nbmm-rb.lg{width:150mm;height:27mm}.nbmm-rb.lg b{font-size:18.5px!important;left:17%;right:17%}.nbmm-p1 .nbmm-ol{gap:3.1mm}.nbmm-p1 .nbmm-ol li{font-size:15.4px;line-height:1.66}.nbmm-p1 .nbmm-lead{font-size:16px;margin-bottom:4mm}.nbmm-p2 .nbmm-law p{font-size:15.6px;line-height:1.85}.nbmm-p2 .nbmm-law h4{margin-top:6mm}'+
+ '.nbmm-rb b{position:absolute;left:19%;right:19%;top:23%;bottom:7%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:20px;font-weight:900;line-height:1.15;color:#e00000!important;-webkit-text-fill-color:#e00000!important}.nbmm-rb.sm b{font-size:16px}'+
+ '.nbmm-lead{margin:0 0 2.5mm;font-size:15.5px;font-weight:900;line-height:1.75;text-align:justify}'+
+ '.nbmm-gap{display:inline-block;height:1em}.nbmm-pr{display:inline-block;direction:ltr;unicode-bidi:isolate}'+
+ '.nbmm-ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2.1mm}.nbmm-ol li{font-size:14.6px;font-weight:900;line-height:1.62;text-align:justify}'+
+ '.nbmm-dt{text-align:center;font-size:18px;font-weight:900;margin:2mm 0 4mm}'+
+ '.nbmm-law h4{margin:4mm 0 1mm;font-size:16px;font-weight:900}.nbmm-law p{margin:0 0 1.2mm;font-size:15px;font-weight:900;line-height:1.75;text-align:justify}'+
+ '.nbmm-sub{text-align:center;font-size:24px;font-weight:900;margin:0 0 2mm}'+
+ '.nbmm-pn{margin-top:auto;text-align:center;font-size:13px;font-weight:700;padding-top:1.5mm}'+
+ '.nbmm-t{width:100%;border-collapse:separate;border-spacing:.7mm;table-layout:fixed;border:.5mm solid #111}'+
+ '.nbmm-t th{background:#ffff00;border:.35mm solid #111;height:10.5mm;font-size:16px;font-weight:900;text-align:center;vertical-align:middle;color:#111;padding:.5mm}'+
+ '.nbmm-t td{border:.35mm solid #111;background:#e2efda;height:9.1mm;text-align:center;vertical-align:middle;font-size:14.5px;font-weight:800;color:#111!important;-webkit-text-fill-color:#111!important;overflow:hidden;padding:.3mm 1mm;line-height:1.2;word-break:break-word}'+
+ '.nbmm-t td.n{background:#a9d08e;font-weight:900}.nbmm-t td.nm{text-align:right;padding-right:2mm;font-weight:900}.nbmm-sg.nx td{height:8.6mm}'+
+ '.nbmm-ah{display:grid;grid-template-columns:22mm 1fr 22mm;gap:2mm;align-items:center;margin:0 0 2.5mm;flex:0 0 auto}'+
+ '.nbmm-ah .lg{width:20mm;height:20mm;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center}.nbmm-ah .lg img{width:100%;height:100%;object-fit:cover}'+
+ '.nbmm-ah .lg.ex{border-radius:3mm;border:.4mm solid #4472c4;flex-direction:column;gap:1mm;height:auto;min-height:14mm;padding:1mm;text-align:center}.nbmm-ah .lg.ex span{font-size:12.5px;font-weight:900;color:#e00000}.nbmm-ah .lg.ex b{font-size:11px;font-weight:800}'+
+ '.nbmm-ah .mid{text-align:center}.nbmm-ah .sch{font-size:18px;font-weight:900;margin-bottom:1.5mm;min-height:5mm}'+
+ '.nbmm-ah .ttl{display:inline-block;border:.7mm solid #4472c4;border-radius:3mm;padding:2.2mm 5mm;font-size:16.5px;font-weight:900;line-height:1.45;background:#fff}'+
+ '.nbmm-ab th{background:#fff2cc;height:12mm;font-size:15px;line-height:1.15}.nbmm-ab td{height:9.3mm;background:#f4fbd8;font-size:13.5px}.nbmm-ab-w td.c1,.nbmm-ab-e td.c2{background:#e2efda}.nbmm-ab td.n{background:#e2efda}.nbmm-ab .dd{font-size:12px;line-height:1.25}'+
+ '#nbmmDoc#nbmmDoc .nbmm-t th{background:#ffff00!important;background-image:none!important;color:#111!important;-webkit-text-fill-color:#111!important;border:.35mm solid #111!important}#nbmmDoc#nbmmDoc .nbmm-t td{background:#e2efda!important;background-image:none!important;color:#111!important;-webkit-text-fill-color:#111!important;border:.35mm solid #111!important}#nbmmDoc#nbmmDoc .nbmm-t td.n{background:#a9d08e!important}#nbmmDoc#nbmmDoc .nbmm-ab th{background:#fff2cc!important}#nbmmDoc#nbmmDoc .nbmm-ab td{background:#f4fbd8!important}#nbmmDoc#nbmmDoc .nbmm-ab-w td.c1,#nbmmDoc#nbmmDoc .nbmm-ab-e td.c2,#nbmmDoc#nbmmDoc .nbmm-ab td.n{background:#e2efda!important}#nbmmDoc#nbmmDoc .r{color:#e00000!important;-webkit-text-fill-color:#e00000!important}'+
+ '.nbmm-p3 .nbmm-sg:not(.nx) td{height:8.6mm}.nbmm-p3 .nbmm-lead{margin-bottom:2mm}'+
+ '.nbmm-asg{margin-top:auto;display:flex;justify-content:space-between;padding:2.5mm 8mm 1mm;font-size:15px;font-weight:900;text-align:center}.nbmm-asg b{font-size:14px}';
+
+function print(P,title){
+  if(!P.length){ alert('لا توجد أوراق.'); return; }
+  var main=''; try{ main=document.getElementById('mainStyles').textContent; }catch(e){}
+  var ff=''; try{ ff=getComputedStyle(document.body).fontFamily; }catch(e){}
+  var frame=document.createElement('iframe'); frame.style.cssText='position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;background:#fff'; document.body.appendChild(frame);
+  var doc=frame.contentDocument||frame.contentWindow.document; doc.open();
+  doc.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>'+esc(title)+'</title><style>'+main+'</style><style>'+PCSS+'@page{size:A4 portrait;margin:8mm}html,body{margin:0!important;padding:0!important;background:#fff!important;font-family:'+ff+'}'+
+    '.nbmm-pg{width:194mm!important;height:279mm!important;margin:0 auto!important;page-break-after:always;break-after:page}.nbmm-pg:last-child{page-break-after:auto;break-after:auto}</style></head><body><div id="nbmmDoc">'+P.join('')+'</div></body></html>');
+  doc.close();
+  setTimeout(function(){ try{ printIframeNow(frame); }catch(e){ alert('تعذرت الطباعة.'); } },700);
+  setTimeout(function(){ if(frame.parentNode) frame.remove(); },120000);
+}
+
+/* ---------- الواجهة ---------- */
+var VCSS=PCSS+
+ '.nbmm-v .mm-hero{position:relative;overflow:hidden;padding:20px 22px;border-radius:22px;color:#fff;box-shadow:0 14px 30px rgba(0,0,0,.18)}'+
+ '.nbmm-v .mm-hero h2{margin:0!important;color:#fff!important;font-size:23px!important}.nbmm-v .mm-hero p{margin:6px 0 0;opacity:.93;font-size:13.5px;line-height:1.75}'+
+ '#view-nb-minutes .mm-hero{background:linear-gradient(135deg,#880e4f,#c2185b 55%,#f9a825)}#view-nb-exabs .mm-hero{background:linear-gradient(135deg,#1a237e,#3949ab 55%,#00897b)}'+
+ '.nbmm-v .mm-bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:var(--surface,#fff);border-radius:16px;padding:12px 14px;box-shadow:0 4px 14px rgba(15,23,42,.06);margin:12px 0}'+
+ '.nbmm-v .mm-bar label{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:13px}.nbmm-v .mm-bar select,.nbmm-v .mm-bar input[type=date],.nbmm-v .mm-bar input[type=text],.nbmm-v .mm-bar input[type=number]{padding:6px 8px;border-radius:10px;border:1px solid #cfd8dc;font:inherit;font-size:13px}.nbmm-v .mm-bar input[type=number]{width:60px;text-align:center}.nbmm-v .mm-bar .sp{flex:1}'+
+ '.nbmm-v .mm-seg{display:inline-flex;border:1.5px solid #cfd8dc;border-radius:999px;overflow:hidden}.nbmm-v .mm-seg button{border:0;background:#fff;color:#37474f;padding:7px 14px;font:inherit;font-weight:900;font-size:13px;cursor:pointer}.nbmm-v .mm-seg button.on{background:#37474f;color:#fff}'+
+ '.nbmm-v .mm-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 2px}.nbmm-v .mm-tabs button{border:1.5px solid #c5cae9;background:#fff;color:#1a237e;border-radius:999px;padding:9px 18px;font:inherit;font-weight:900;font-size:14px;cursor:pointer}.nbmm-v .mm-tabs button.on{background:#3949ab;border-color:#3949ab;color:#fff}'+
+ '.nbmm-v .mm-pv{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;background:#eceff1;border-radius:16px;padding:14px;overflow:auto}.nbmm-v .mm-pw{position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.18);background:#fff;flex:0 0 auto}'+
+ '.nbmm-v .mm-pw>.nbmm-pg{position:absolute;top:0;right:0;transform-origin:top right}'+
+ '.nbmm-v .mm-note{font-size:12.5px;opacity:.8;margin:8px 4px 0;line-height:1.8}'+
+ '.nbmm-v .mm-go{background:linear-gradient(135deg,#2e7d32,#43a047)!important;color:#fff!important;font-weight:900!important}'+
+ 'html[data-ui-skin^="night"] .nbmm-v .mm-pv{background:#151a22}html[data-ui-skin^="night"] .nbmm-v .mm-tabs button,html[data-ui-skin^="night"] .nbmm-v .mm-seg button{background:#1f2430;color:#c5cae9;border-color:#2e3b4a}html[data-ui-skin^="night"] .nbmm-v .mm-seg button.on{background:#c5cae9;color:#111}';
+function css(){ if(document.getElementById('nbmmCss')) return; var s=document.createElement('style'); s.id='nbmmCss';
+  s.textContent=VCSS+'html.nbx-lock [onclick*="openExamMinutes"],html.nbx-lock [onclick*="openExamAbsence"]{display:none!important}'+
+  '.exam-module-card.nbmm-tile1 .emc-icon{background:linear-gradient(135deg,#ad1457,#f9a825)!important;color:#fff}.exam-module-card.nbmm-tile2 .emc-icon{background:linear-gradient(135deg,#283593,#00897b)!important;color:#fff}'; document.head.appendChild(s); }
+function view(id){
+  css(); var el=document.getElementById(id);
+  if(!el){ el=document.createElement('div'); el.className='view wide nbmm-v'; el.id=id; var ref=document.getElementById('view-exams'); if(ref&&ref.parentNode) ref.parentNode.insertBefore(el,ref.nextSibling); else document.body.appendChild(el); }
+  return el;
+}
+function commonBar(){
+  var t=curType(), e=curExam(), auto=autoType(), blank=!!S().blank;
+  return '<div class="mm-bar"><span class="mm-seg"><button type="button" data-mm="blank" data-v="0" class="'+(blank?'':'on')+'">📋 ببيانات</button><button type="button" data-mm="blank" data-v="1" class="'+(blank?'on':'')+'">📄 فارغة</button></span>'+
+    '<label>الدراسة <select data-mm="type">'+TYPES.map(function(x){ return '<option value="'+x[0]+'"'+(x[0]===t?' selected':'')+'>'+x[1]+(x[0]===auto?' (المدرسة)':'')+'</option>'; }).join('')+'</select></label>'+
+    '<label>الامتحان <select data-mm="exam">'+Object.keys(EXAMS).map(function(k){ return '<option value="'+k+'"'+(k===e?' selected':'')+'>'+EXAMS[k]+'</option>'; }).join('')+'</select></label>'+
+    '<label>العام الدراسي <input type="text" data-mm="year" value="'+esc(curYear())+'" style="width:110px"></label></div>';
+}
+function thumbs(P){ return '<div class="mm-pv">'+P.map(function(p){ return '<div class="mm-pw">'+p+'</div>'; }).join('')+'</div>'; }
+function fit(el){
+  var host=el&&el.querySelector('.mm-pv'); if(!host) return; var Wd=host.clientWidth||700, pxmm=96/25.4, pw=194*pxmm, ph=279*pxmm, s=Math.min(.62,Math.max(.25,(Wd-40)/pw));
+  if(Wd<520) s=Math.min(1,(Wd-30)/pw);
+  [].forEach.call(host.querySelectorAll('.mm-pw'),function(w){ w.style.width=(pw*s)+'px'; w.style.height=(ph*s)+'px'; var p=w.firstChild; if(p) p.style.transform='scale('+s+')'; });
+}
+function mSel(){ var o=S().msel; return (o&&typeof o==='object')?{m:o.m!==0,d:o.d!==0,s:o.s!==0}:{m:1,d:1,s:1}; }
+function renderMinutes(){
+  var el=view('view-nb-minutes'), w=W(), sel=mSel(), blank=!!S().blank, P=minutesPages({blank:blank,sel:sel}), nst=blank?0:staffRows().length;
+  el.innerHTML='<div class="module-shell"><div class="mm-hero"><h2>📜 محضر الاجتماع</h2><p>محضر اجتماع الهيئة '+w.body+' بتعليمات الامتحانات، ونص القرار ١٣٢ لسنة ١٩٩٦، وتعهد وتوقيع الهيئة '+w.body+' — أوراق A4 عمودية تفتح في المعاينة للتعديل ثم الطباعة أو PDF.</p></div>'+
+    commonBar()+
+    '<div class="mm-bar"><label>تاريخ الاجتماع <input type="date" data-mm="mdate" value="'+esc(mtDate())+'"></label><span style="font-weight:800;opacity:.8">'+esc(dayName(mtDate()))+'</span>'+
+    '<label><input type="checkbox" data-mmp="m"'+(sel.m?' checked':'')+'> المحضر</label><label><input type="checkbox" data-mmp="d"'+(sel.d?' checked':'')+'> القرار ١٣٢</label><label><input type="checkbox" data-mmp="s"'+(sel.s?' checked':'')+'> توقيع الهيئة '+w.body+'</label><span class="sp"></span>'+
+    '<button type="button" class="material-btn mm-go" onclick="nbMmPrint(\'m\')">🖨️ معاينة وطباعة / PDF</button></div>'+
+    thumbs(P)+
+    '<p class="mm-note">• '+ar(P.length)+' ورقة. '+(blank?'النسخة الفارغة: اسم المدرسة والتاريخ واليوم والأسماء تُملأ باليد.':'اسم المدرسة والتاريخ واليوم من الإعدادات، وأسماء الهيئة '+w.body+' من قسم الملاك ('+ar(nst)+' اسماً: المدير ثم المعاونون ثم البقية؛ بلا المنقولين والمتقاعدين والموظفين الخدميين).')+' في المعاينة يمكن تعديل أي نص قبل الطباعة.</p>'+
+    '<div style="margin-top:14px"><button type="button" class="material-btn secondary" onclick="appGoBack()">رجوع خطوة</button></div></div>';
+  fit(el);
+}
+var AKIND='w';
+function renderAbs(){
+  var el=view('view-nb-exabs'), w=W(), blank=!!S().blank, tabs=hasEarlyTab(); if(!tabs) AKIND='w';
+  var days=examDays(), aday=S().aday||'', P=absPages(AKIND,{blank:blank}), R=blank?[]:absRows(AKIND);
+  el.innerHTML='<div class="module-shell"><div class="mm-hero"><h2>📋 غيابات '+(w.P?'التلاميذ':'الطلاب')+' في يوم الامتحان</h2><p>استمارة الغيابات بترويسة المدرسة: ببيانات (الغائبون في أيام جدول الامتحانات من الغياب اليومي، مع المادة'+(AKIND==='e'?' ومعلمها':' والقاعة والمراقب من خارطة الجلوس وجدول المراقبة')+') أو فارغة للملء باليد.</p></div>'+
+    (tabs?'<div class="mm-tabs"><button type="button" data-mmk="w" class="'+(AKIND==='w'?'on':'')+'">✍️ المواد المشمولة بالتحريري</button><button type="button" data-mmk="e" class="'+(AKIND==='e'?'on':'')+'">🧒 الصفوف الأولية</button></div>':'')+
+    commonBar()+
+    '<div class="mm-bar">'+(blank?'<label>عدد الأوراق <input type="number" min="1" max="10" data-mm="apages" value="'+esc(S().apages||1)+'"></label>':
+      '<label>يوم الامتحان <select data-mm="aday"><option value="">كل أيام الامتحان ('+ar(days.length)+')</option>'+days.map(function(d){ return '<option value="'+d+'"'+(d===aday?' selected':'')+'>'+esc(dayName(d))+' '+dmy(d)+'</option>'; }).join('')+'</select></label>')+
+    '<span class="sp"></span><button type="button" class="material-btn mm-go" onclick="nbMmPrint(\'a\')">🖨️ معاينة وطباعة / PDF</button></div>'+
+    thumbs(P)+
+    '<p class="mm-note">• '+(blank?ar(P.length)+' ورقة فارغة.':(days.length?ar(R.length)+' غياباً في '+(aday?'هذا اليوم':ar(days.length)+' يوم امتحان')+' — '+ar(P.length)+' ورقة.':'لا توجد أيام امتحان بعد: أنشئ «جدول الامتحانات» أولاً، أو اختر «فارغة».'))+' في المعاينة يمكن تعديل أي خانة قبل الطباعة.</p>'+
+    '<div style="margin-top:14px"><button type="button" class="material-btn secondary" onclick="appGoBack()">رجوع خطوة</button></div></div>';
+  fit(el);
+}
+function rerender(){ if(document.getElementById('view-nb-minutes')&&document.getElementById('view-nb-minutes').offsetParent!==null) renderMinutes(); if(document.getElementById('view-nb-exabs')&&document.getElementById('view-nb-exabs').offsetParent!==null) renderAbs(); }
+window.nbMmPrint=function(k){
+  try{ var blank=!!S().blank;
+    if(k==='m'){ var sel=mSel(); if(!sel.m&&!sel.d&&!sel.s){ alert('اختر ورقة واحدة على الأقل.'); return; } print(minutesPages({blank:blank,sel:sel}),'محضر الاجتماع'); }
+    else print(absPages(AKIND,{blank:blank}),'غيابات يوم الامتحان');
+  }catch(e){ alert('تعذرت الطباعة.'); }
+};
+window.nbMmPages=function(k,o){ return k==='m'?minutesPages(o):absPages(k,o); };
+window.nbMmAbsRows=absRows;
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('.nbmm-v [data-mm="blank"],.nbmm-v [data-mmk]'); if(!b) return;
+  if(b.hasAttribute('data-mmk')) AKIND=b.getAttribute('data-mmk'); else setS('blank',b.getAttribute('data-v')==='1'?1:'');
+  rerender();
+});
+document.addEventListener('change',function(e){
+  var t=e.target; if(!t||!t.closest||!t.closest('.nbmm-v')) return;
+  if(t.hasAttribute('data-mmp')){ var o=mSel(), r={m:o.m?1:0,d:o.d?1:0,s:o.s?1:0}; r[t.getAttribute('data-mmp')]=t.checked?1:0; setS('msel',r); rerender(); return; }
+  var k=t.getAttribute('data-mm'); if(!k) return; var v=String(t.value||'').trim();
+  if(k==='type') setS('type',v===autoType()?'':v); else if(k==='exam') setS('exam',v===autoExam()?'':v); else if(k==='year') setS('year',v===autoYear()?'':v);
+  else if(k==='mdate') setS('mdate',v); else if(k==='aday') setS('aday',v); else if(k==='apages') setS('apages',Math.max(1,Math.min(10,+v||1)));
+  rerender();
+});
+window.addEventListener('resize',function(){ ['view-nb-minutes','view-nb-exabs'].forEach(function(id){ var el=document.getElementById(id); if(el&&el.offsetParent!==null) fit(el); }); });
+window.openExamMinutes=function(){ if(!pro()) return; renderMinutes(); try{ navigateTo('view-nb-minutes',{page:'exam-minutes'}); }catch(e){} setTimeout(function(){ fit(document.getElementById('view-nb-minutes')); },60); };
+window.openExamAbsence=function(){ if(!pro()) return; renderAbs(); try{ navigateTo('view-nb-exabs',{page:'exam-absence'}); }catch(e){} setTimeout(function(){ fit(document.getElementById('view-nb-exabs')); },60); };
+function addTiles(){
+  var el=document.getElementById('view-exams'), grid=el&&el.querySelector('.exams-home-grid'); if(!grid) return; css();
+  if(!pro()){ [].forEach.call(grid.querySelectorAll('.nbmm-tile'),function(x){ x.remove(); }); return; }
+  if(grid.querySelector('.nbmm-tile')) return;
+  var w=W();
+  [['openExamMinutes()','📜','محضر الاجتماع','محضر اجتماع الهيئة '+w.body+' بتعليمات الامتحانات، والقرار ١٣٢، وتوقيع الهيئة '+w.body+' بأسماء الملاك — ببيانات أو فارغة.','nbmm-tile1'],
+   ['openExamAbsence()','📋','غيابات '+(w.P?'التلاميذ':'الطلاب')+' في يوم الامتحان','استمارة الغائبين في أيام الامتحان مع المادة والقاعة والمراقب — ببيانات أو فارغة للملء باليد.','nbmm-tile2']].forEach(function(t){
+    var b=document.createElement('button'); b.type='button'; b.className='exam-module-card nbmm-tile '+t[4]; b.setAttribute('onclick',t[0]);
+    b.innerHTML='<span class="emc-icon">'+t[1]+'</span><h3>'+esc(t[2])+'</h3><p>'+esc(t[3])+'</p>'; grid.appendChild(b); });
+}
+if(typeof window.renderExamsHome==='function'){ var oh=window.renderExamsHome; window.renderExamsHome=function(){ var r=oh.apply(this,arguments); try{ addTiles(); }catch(e){} return r; }; try{ renderExamsHome=window.renderExamsHome; }catch(e){} }
+setTimeout(function(){ try{ addTiles(); }catch(e){} },350);
+})();
+</script>
+
+<script>
+/* ===== 1.99.206: «إنشاء أسئلة» لمادة اللغة الإنكليزية =====
+   الورقة كلها من اليسار إلى اليمين: ترويسة إنكليزية، Q1 Q2، فروع A B C D، والدرجة على اليمين (Marks).
+   لا تتغير أي مادة أخرى، ولا تتغير البيانات المحفوظة: التحويل عند العرض والطباعة فقط. */
+(function(){
+'use strict';
+if(window.__nbEn206) return; window.__nbEn206=1;
+function isEn(sub){ return /انكليز|انجليز|إنكليز|إنجليز|english/i.test(String(sub||'')); }
+function W(s){ return String(s==null?'':s).replace(/[٠-٩]/g,function(c){ return String(c.charCodeAt(0)-1632); }).replace(/[۰-۹]/g,function(c){ return String(c.charCodeAt(0)-1776); }); }
+function esc(t){ try{ return escapeHtml(String(t==null?'':t)); }catch(e){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); } }
+var TITLES={'امتحان نصف السنة':'Mid-Year Examination','امتحان نهاية السنة':'Final Examination','امتحان الدور الثاني':'Second Round Examination','امتحان الدور الثالث':'Third Round Examination','امتحان شهري':'Monthly Examination'};
+var DUR={'نصف ساعة':'Half an hour','ساعة واحدة':'One hour','ساعة ونصف':'One hour and a half','ساعتان':'Two hours','ساعتان ونصف':'Two hours and a half','ثلاث ساعات':'Three hours'};
+var ORD={'الاول':'First','الأول':'First','الثاني':'Second','الثالث':'Third','الرابع':'Fourth','الخامس':'Fifth','السادس':'Sixth'};
+var STG={'الابتدائي':'Primary','ابتدائي':'Primary','المتوسط':'Intermediate','متوسط':'Intermediate','الاعدادي':'Preparatory','الإعدادي':'Preparatory','اعدادي':'Preparatory','إعدادي':'Preparatory','العلمي':'Scientific','علمي':'Scientific','الادبي':'Literary','الأدبي':'Literary','ادبي':'Literary','أدبي':'Literary','الاحيائي':'Biology','الإحيائي':'Biology','التطبيقي':'Applied'};
+function enTitle(t){ return TITLES[String(t||'').trim()]||String(t||''); }
+function enRound(t){ t=String(t||''); return t.indexOf('الدور الثالث')>=0?'Third Round':(t.indexOf('الدور الثاني')>=0?'Second Round':'First Round'); }
+function enGrade(g){ var ws=String(g||'').replace(/^\s*الصف\s+/,'').trim().split(/\s+/), out=[], ok=true;
+  ws.forEach(function(w){ var x=ORD[w]||STG[w]; if(x) out.push(x); else if(w==='-'||w==='/') out.push(w); else ok=false; });
+  return ok&&out.length?out.join(' '):String(g||''); }
+function enNote(n){ n=String(n||'').trim(); if(!n) return ''; var M={'أجب عن خمسة أسئلة فقط':'Answer five questions only.','اجب عن خمسة اسئلة فقط':'Answer five questions only.','أجب عن جميع الأسئلة':'Answer all questions.','اجب عن جميع الاسئلة':'Answer all questions.','أجب عن أربعة أسئلة فقط':'Answer four questions only.','أجب عن ستة أسئلة فقط':'Answer six questions only.'}; return M[n]||n; }
+function enEnd(n){ n=String(n||'').trim(); if(!n) return ''; return /^مع تمنيات/.test(n)?'Good luck':n; }
+function marks(v){ var r=W(v).trim(); if(!r) return ''; return '('+r+' '+(Number(r)===1?'Mark':'Marks')+')'; }
+var SEC={'أ':'A','ا':'A','ب':'B','ج':'C','د':'D','ه':'E','هـ':'E','و':'F','ز':'G','ح':'H','ط':'I','ي':'J'};
+function section(data){ try{ var s=gbSectionsForGrade(data.grade).find(function(x){ return x.id===data.section; }); var l=s?String(s.label).trim():''; return SEC[l]||l; }catch(e){ return ''; } }
+function header(data){
+  var logo=''; try{ logo=APP.school.logo?'<img src="'+APP.school.logo+'">':'Logo'; }catch(e){}
+  var sn=''; try{ sn=APP.school.name||''; }catch(e){}
+  return '<header class="qp-header"><div class="qp-brand"><div class="qp-logo">'+logo+'</div><div class="qp-school-name">'+esc(sn)+'</div></div>'+
+    '<div class="qp-title"><h1>'+esc(enTitle(data.title))+' Questions</h1><h2>Academic Year '+esc(W(data.academicYear))+'</h2><h3>'+enRound(data.title)+'</h3></div>'+
+    '<div class="qp-meta"><div class="qp-meta-line"><b>Subject:</b> English</div><div class="qp-meta-pair"><span class="qp-grade-value"><b>Class:</b> '+esc(enGrade(data.grade))+'</span><span class="qp-section-badge"><b>Section:</b> '+esc(section(data))+'</span></div><div class="qp-meta-line"><b>Time:</b> '+esc(DUR[data.duration]||data.duration||'One hour')+'</div></div></header>';
+}
+var EN_CSS='.qp-en206{direction:ltr!important;text-align:left}.qp-en206 .qp-question-degree,.qp-en206 .qp-branch-degree{direction:ltr!important}'+
+  '.qp-en206 .qp-question-heading>b{letter-spacing:.2px}.qp-en206 .qp-branch{padding-right:0!important;padding-left:18px}.qp-en206 .qp-question-body{text-align:left}'+
+  '.qp-en206 .qp-question-degree{margin-right:0!important;margin-left:auto!important}.qp-en206 .qp-meta-pair{flex-wrap:wrap;row-gap:1px}.qp-en206 .qp-meta{line-height:1.3}.qp-en206 .qp-meta,.qp-en206 .qp-title,.qp-en206 .qp-brand{direction:ltr}.qp-en206 .qp-teacher{margin-left:auto!important;margin-right:0!important}';
+/* استبدال مؤقت لعناصر الصياغة العربية ثم إرجاعها كما كانت */
+function withEn(fn){
+  var S=QUESTION_SHORT_LABELS.slice(), B=QUESTION_BRANCH_LABELS.slice(), oD=window.questionDegreeText, oR=window.questionRoundLabel, oH=window.questionPrintHeader;
+  try{
+    for(var i=0;i<QUESTION_SHORT_LABELS.length;i++) QUESTION_SHORT_LABELS[i]='Q'+(i+1)+':';
+    var L=['A','B','C','D']; for(var j=0;j<QUESTION_BRANCH_LABELS.length;j++) QUESTION_BRANCH_LABELS[j]=L[j]||QUESTION_BRANCH_LABELS[j];
+    window.questionDegreeText=marks; window.questionRoundLabel=enRound;
+    window.questionPrintHeader=function(data){ var n=enNote(data.note); return header(data)+(n?'<div class="qp-note">Note: '+esc(n)+'</div>':'')+'<div class="qp-double-line"></div>'; };
+    return fn();
+  } finally {
+    for(var a=0;a<S.length;a++) QUESTION_SHORT_LABELS[a]=S[a]; for(var b=0;b<B.length;b++) QUESTION_BRANCH_LABELS[b]=B[b];
+    window.questionDegreeText=oD; window.questionRoundLabel=oR; window.questionPrintHeader=oH;
+  }
+}
+/* المعاينة */
+var origInner=window.questionPaperInner;
+if(typeof origInner==='function'){
+  window.questionPaperInner=function(data){
+    if(!data||!isEn(data.subject)) return origInner.apply(this,arguments);
+    var h=withEn(function(){ return origInner(data); });
+    h=h.replace(/<header class="qp-header">[\s\S]*?<\/header>/,header(data));
+    h=h.replace(/<div class="qp-note">ملاحظة: [\s\S]*?<\/div>/,function(){ var n=enNote(data.note); return n?'<div class="qp-note">Note: '+esc(n)+'</div>':''; });
+    h=h.replace(/(<b>[A-D])\/(<\/b>)/g,'$1)$2');
+    if(data.endText) h=h.replace('<div class="qp-end">'+esc(data.endText)+'</div>','<div class="qp-end">'+esc(enEnd(data.endText))+'</div>');
+    h=h.replace('<b>معلم المادة</b>','<b>Subject Teacher</b>');
+    return '<style>'+EN_CSS+'</style><div class="qp-en206" dir="ltr" lang="en">'+h+'</div>';
+  };
+  try{ questionPaperInner=window.questionPaperInner; }catch(e){}
+}
+/* الطباعة و PDF */
+var origPrint=window.printQuestionPaper;
+if(typeof origPrint==='function'){
+  window.printQuestionPaper=function(){
+    var data=null; try{ data=EXAMS_STATE.questions; }catch(e){}
+    var sub=data&&data.generated?data.subject:(((document.getElementById('questionSubject')||{}).value)||(data&&data.subject));
+    if(!data||!isEn(sub)) return origPrint.apply(this,arguments);
+    var before=[].slice.call(document.querySelectorAll('iframe'));
+    function fix(frame){
+      try{
+        var d=frame.contentDocument||frame.contentWindow.document;
+        d.documentElement.setAttribute('dir','ltr'); d.documentElement.setAttribute('lang','en');
+        var st=d.createElement('style'); st.textContent=EN_CSS.replace(/\.qp-en206/g,'body')+'body{direction:ltr!important}.question-print-page{direction:ltr}.question-print-page.has-ending .qp-teacher{margin:4mm 0 0 auto!important}';
+        d.head.appendChild(st);
+        [].forEach.call(d.querySelectorAll('.question-print-page'),function(pg){ pg.setAttribute('lang','en'); pg.setAttribute('dir','ltr'); pg.setAttribute('data-nb-latn','1'); });
+        if(d.body){ d.body.setAttribute('lang','en'); d.body.setAttribute('dir','ltr'); }
+        [].forEach.call(d.querySelectorAll('.qp-question-heading>b'),function(b){ b.textContent=b.textContent.replace(/^تكملة\s+(Q\d+):?/,'$1 (continued)'); });
+        [].forEach.call(d.querySelectorAll('.qp-question-body'),function(x){ x.textContent=x.textContent.replace(/^([A-D])\/ /gm,'$1) '); });
+        [].forEach.call(d.querySelectorAll('.qp-end'),function(x){ x.textContent=enEnd(x.textContent); });
+        [].forEach.call(d.querySelectorAll('.qp-teacher>b'),function(x){ if(/معلم المادة/.test(x.textContent)) x.textContent='Subject Teacher'; });
+      }catch(e){}
+    }
+    withEn(function(){ origPrint(); });
+    /* الورقة تُكتب فوراً داخل إطار جديد؛ نعدّلها قبل أن تُرسل إلى المعاينة والطباعة */
+    [].forEach.call(document.querySelectorAll('iframe'),function(f){ if(before.indexOf(f)>=0) return; try{ var d=f.contentDocument; if(d&&d.querySelector('.question-print-page')) fix(f); }catch(e){} });
+  };
+  try{ printQuestionPaper=window.printQuestionPaper; }catch(e){}
+}
+/* ورقة الإنكليزي تبقى بالأرقام الإنكليزية (1 2 3) مهما كان إعداد الأرقام العربية في البرنامج */
+var origDig=window.applyDigitsToPrintDoc;
+if(typeof origDig==='function'){
+  window.applyDigitsToPrintDoc=function(doc){ try{ if(doc&&doc.body&&doc.body.querySelector('[data-nb-latn],.qp-en-pg')) return; }catch(e){} return origDig.apply(this,arguments); };
+  try{ applyDigitsToPrintDoc=window.applyDigitsToPrintDoc; }catch(e){}
+}
+/* كتابة نص السؤال: كل فقرة باتجاه لغتها (الإنكليزي من اليسار) */
+try{ var s=document.createElement('style'); s.textContent='#questionTextInputs textarea,.u-qcard textarea{unicode-bidi:plaintext}'; document.head.appendChild(s); }catch(e){}
+})();
+</script>
+
+<script>
+/* ===== 1.99.207: قسم الامتحانات — «اللجان الامتحانية» =====
+   تبويب ١: لجنة الفحص والتدقيق (لكل مادة رئيس وعدد أعضاء يختاره المستخدم).
+   تبويب ٢: اللجنة التدقيقية (رئيس وأعضاء بعدد اختياري).
+   الأسماء منسدلة من الملاك (الاسم الثلاثي) أو تُكتب يدوياً. A4 عمودي بترويسة الامتحانات، معاينة ثم طباعة أو PDF.
+   البيانات الجديدة في EXAMS_STATE.nbCommittees فقط (مفتاح جديد لا يلمس أي بيانات سابقة). لا يظهر للتفعيل الدائم. */
+(function(){
+'use strict';
+if(window.__nbCm207) return; window.__nbCm207=1;
+if(/[?&]app=teacher/.test(location.search)) return;
+function ar(v){ try{ return toArabicDigits(String(v==null?'':v)); }catch(e){ return String(v==null?'':v); } }
+function esc(t){ return String(t==null?'':t).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function pro(){ try{ return typeof window.nbProOn==='function'?!!window.nbProOn():true; }catch(e){ return false; } }
+function nrm(s){ return String(s||'').replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim(); }
+function thm(){ try{ return (typeof getPrintTheme==='function'&&getPrintTheme())||'emerald'; }catch(e){ return 'emerald'; } }
+function uid(){ return 'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+
+/* ---------- البيانات ---------- */
+var EXAMS={mid:'نصف السنة',final:'نهاية السنة',second:'الدور الثاني',third:'الدور الثالث'};
+function defSubjects(){
+  var out=[], seen={};
+  try{ (typeof monthlyScheduleGradeLabels==='function'?monthlyScheduleGradeLabels():[]).forEach(function(g){ (gbSubjects(g)||[]).forEach(function(s){ var k=nrm(s); if(!k||seen[k]) return; seen[k]=1; out.push(String(s).trim()); }); }); }catch(e){}
+  if(!out.length) out=['التربية الإسلامية','اللغة العربية','اللغة الإنكليزية','الرياضيات','الاجتماعيات','العلوم','التربية الفنية','التربية الرياضية'];
+  return out;
+}
+function autoExam(){ try{ var t=EXAMS_STATE.seating&&EXAMS_STATE.seating.examType; if(EXAMS[t]) return t; }catch(e){} var m=new Date().getMonth()+1; return (m>=11||m<=3)?'mid':'final'; }
+function St(){
+  if(typeof EXAMS_STATE==='undefined') return {exam:'',chk:{list:[]},app:{rows:[]}};
+  var S=EXAMS_STATE.nbCommittees;
+  if(!S||typeof S!=='object'){ S=EXAMS_STATE.nbCommittees={exam:'',chk:{list:[]},app:{rows:[]},v:1}; }
+  if(!S.chk||!Array.isArray(S.chk.list)) S.chk={list:[]};
+  if(!S.app||!Array.isArray(S.app.rows)) S.app={rows:[]};
+  if(!S.chk.list.length&&!S.chk.init){ S.chk.init=1; S.chk.list=defSubjects().map(function(s){ return {id:uid(),sub:s,head:'',mem:['','']}; }); }
+  if(!S.app.rows.length&&!S.app.init){ S.app.init=1; S.app.rows=[{n:'',j:''},{n:'',j:''},{n:'',j:''}]; }
+  return S;
+}
+var saveT=null;
+function save(){ clearTimeout(saveT); saveT=setTimeout(function(){ try{ if(typeof saveExamsState==='function') saveExamsState(); }catch(e){} },350); }
+function curExam(){ var e=St().exam; return EXAMS[e]?e:autoExam(); }
+function yearTxt(){
+  var y=''; try{ y=(EXAMS_STATE.seating&&EXAMS_STATE.seating.academicYear)||APP.school.academicYear||APP.school.year||''; }catch(e){}
+  if(!y){ var d=new Date(), a=d.getFullYear(), a0=d.getMonth()+1>=9?a:a-1; y=a0+' / '+(a0+1); }
+  return String(y);
+}
+
+/* ---------- الملاك: الاسم الثلاثي ---------- */
+function tri(n){
+  n=String(n||'').replace(/\s+/g,' ').trim(); if(!n) return '';
+  try{ if(typeof examThreeName==='function'){ var t=examThreeName(n); if(t) return t; } }catch(e){}
+  var w=n.split(' '), parts=[];
+  for(var i=0;i<w.length&&parts.length<3;i++){ var x=w[i]; if((x==='عبد'||x==='ابو'||x==='أبو')&&w[i+1]){ x+=' '+w[++i]; } parts.push(x); }
+  return parts.join(' ');
+}
+function staff(){
+  var L=[], seen={};
+  try{ (typeof STAFF_STATE!=='undefined'&&Array.isArray(STAFF_STATE.staff)?STAFF_STATE.staff:[]).forEach(function(e){
+    if(!e||!String(e.name||'').trim()) return;
+    try{ if(typeof staffPersonKind==='function'&&staffPersonKind(e)!=='teacher') return; }catch(x){}
+    if(/منقول|متقاعد/.test(String(e.status||''))) return;
+    var n=tri(e.name), k=nrm(n); if(!n||seen[k]) return; seen[k]=1;
+    L.push({n:n,full:String(e.name).trim(),j:String(e.jobTitle||'').trim()});
+  }); }catch(e){}
+  return L;
+}
+function jobOf(n){ var k=nrm(n), h=staff().filter(function(x){ return nrm(x.n)===k; })[0]; return h?h.j:''; }
+/* المعلمون المسندة إليهم المادة (للتعبئة الذكية) */
+function teachersOf(sub){
+  var k=nrm(sub), out=[];
+  try{ if(window.__UST&&typeof window.__UST.list==='function') window.__UST.list().forEach(function(t){ if(t&&t.name&&(t.assignments||[]).some(function(a){ return nrm(a.subject)===k; })) out.push(tri(t.name)); }); }catch(e){}
+  try{ (typeof STAFF_STATE!=='undefined'&&STAFF_STATE.staff||[]).forEach(function(e){ var sp=nrm(e.specialty||e.spec||e.subject||''); if(sp&&(sp===k||k.indexOf(sp)>=0||sp.indexOf(k)>=0)) out.push(tri(e.name)); }); }catch(e){}
+  var seen={}; return out.filter(function(n){ var q=nrm(n); if(!q||seen[q]) return false; seen[q]=1; return true; });
+}
+
+/* ---------- الصفحات ---------- */
+function head(title,pn){
+  var logo=''; try{ logo=APP.school.logo?'<img src="'+APP.school.logo+'" alt="">':'شعار المدرسة'; }catch(e){}
+  var school=''; try{ school=APP.school.name||'اسم المدرسة'; }catch(e){}
+  return '<div class="hall-head professional-hall-head nbcm-head"><div class="hall-school-logo">'+logo+'</div><div class="hall-title-center"><div class="hall-school-name">'+esc(school)+'</div><h2>'+esc(title)+'</h2><p>امتحانات '+esc(EXAMS[curExam()])+' — العام الدراسي '+esc(ar(yearTxt()))+'</p></div>'+
+    '<div class="nbcm-nums"><div class="hall-number-box"><span>رقم الصفحة</span><strong>'+(pn?ar(pn):'&nbsp;')+'</strong></div></div></div>';
+}
+function sig(){ var b=''; try{ b=APP.school.principal||''; }catch(e){} return '<div class="nbcm-sig"><span>مدير المدرسة</span><b>'+esc(b)+'</b></div>'; }
+function page(inner,cls){ var th=thm(); return '<section class="nbcm-pg nbcm-page exam-theme-'+esc(th)+(cls?' '+cls:'')+'"><div class="nbcm-fr"><div class="nbcm-in">'+inner+'</div></div></section>'; }
+var CHK_ROWS=25, CHK_CMP=29;
+function chkPages(){
+  var S=St(), out=[], body='', used=0, pg=0, T=0;
+  S.chk.list.forEach(function(c){ T+=1+(c.mem||[]).length; });
+  var cap=CHK_ROWS, cmp=T>CHK_ROWS&&T<=CHK_CMP; if(cmp) cap=CHK_CMP;   /* ورقة واحدة متى أمكن: صفوف أقصر قليلاً */
+  var TH='<colgroup><col style="width:6%"><col style="width:30%"><col style="width:28%"><col style="width:15%"><col style="width:21%"></colgroup><thead><tr><th>ت</th><th>أسماء أعضاء اللجان</th><th>المنصب</th><th>التوقيع</th><th>أسماء اللجان</th></tr></thead>';
+  function flush(){ pg++; out.push(page(head('لجنة الفحص والتدقيق',pg)+'<table class="nbcm-t nbcm-chk'+(cmp?' cmp':'')+'">'+TH+'<tbody>'+body+'</tbody></table>'+sig())); body=''; used=0; }
+  S.chk.list.forEach(function(c){
+    var rows=[{n:c.head,r:'رئيس لجنة '+c.sub,h:1}].concat((c.mem||[]).map(function(m){ return {n:m,r:'عضواً'}; })), L=rows.length;
+    if(used&&used+L>cap) flush();
+    rows.forEach(function(r,i){
+      body+='<tr class="'+(r.h?'hd':'mb')+'"><td class="n">'+ar(i+1)+'</td><td class="nm">'+esc(r.n)+'</td><td class="rl">'+esc(r.r)+'</td><td class="sg"></td>'+(i?'':'<td class="cm" rowspan="'+L+'">لجنة '+esc(c.sub)+'</td>')+'</tr>';
+    });
+    used+=L;
+  });
+  if(used||!out.length) flush();
+  return out;
+}
+function appPages(){
+  var S=St(), rows='';
+  S.app.rows.forEach(function(r,i){ rows+='<tr><td class="n">'+ar(i+1)+'</td><td class="nm">'+esc(r.n)+'</td><td class="jb">'+esc(r.j||'')+'</td><td class="rl">'+(i?'عضواً':'رئيساً')+'</td><td class="sg"></td></tr>'; });
+  return [page(head('اللجنة التدقيقية',1)+'<div class="nbcm-sub">م/ تشكيل اللجنة التدقيقية</div>'+
+    '<table class="nbcm-t nbcm-app"><colgroup><col style="width:8%"><col style="width:32%"><col style="width:20%"><col style="width:16%"><col style="width:24%"></colgroup>'+
+    '<thead><tr><th>ت</th><th>الاسم</th><th colspan="2">المنصب</th><th>التوقيع</th></tr></thead><tbody>'+rows+'</tbody></table>'+sig(),'nbcm-pa')];
+}
+
+/* ---------- CSS ---------- */
+var X='#nbcmDoc#nbcmDoc ';
+var PCSS='.nbcm-pg{position:relative;width:194mm;height:279mm;box-sizing:border-box;background:#fff;overflow:hidden;direction:rtl;color:#111;font-family:inherit;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+ '.nbcm-pg *{box-sizing:border-box}.nbcm-pg img{max-width:none;max-height:none}.nbcm-pg .hall-school-logo img{width:100%;height:100%;object-fit:cover}'+
+ '.nbcm-fr{position:absolute;left:3mm;right:3mm;top:3mm;bottom:3mm;border:.8mm solid var(--list-dark,#263238)}'+
+ '.nbcm-in{position:absolute;left:1mm;right:1mm;top:1mm;bottom:1mm;border:.3mm solid var(--list-accent,#90a4ae);padding:3mm 4mm 3mm;display:flex;flex-direction:column}'+
+ '.nbcm-pg .nbcm-head{grid-template-columns:24mm 1fr 30mm!important;min-height:28mm!important;margin:0 0 3mm!important;padding:3mm 4.5mm!important;flex:0 0 auto}'+
+ '.nbcm-pg .nbcm-head .hall-school-logo{width:22mm;height:22mm}.nbcm-pg .nbcm-head .hall-title-center h2{font-size:24px}.nbcm-pg .nbcm-head .hall-title-center p{font-size:14.5px;line-height:1.35}'+
+ '.nbcm-nums{position:relative;z-index:1;display:flex}.nbcm-nums .hall-number-box{flex:1 1 0;min-width:0;padding:2.2mm 1mm!important}.nbcm-nums .hall-number-box span{font-size:14px!important}.nbcm-nums .hall-number-box strong{font-size:22px!important}'+
+ '.nbcm-t{width:100%;border-collapse:separate;border-spacing:.6mm;table-layout:fixed;border:.55mm solid #111;background:#fff}'+
+ '.nbcm-t th{height:10.5mm;padding:.5mm;border:.35mm solid #111;background:#daf1f8;color:#111;font-size:16px;font-weight:900;text-align:center;vertical-align:middle}'+
+ '.nbcm-t td{border:.35mm solid #111;padding:.4mm 1.5mm;height:7.6mm;font-size:14.5px;font-weight:900;color:#111;text-align:center;vertical-align:middle;overflow:hidden;line-height:1.2;word-break:break-word}'+
+ '.nbcm-t td.n{background:#daf1f8}.nbcm-t td.rl{text-align:right}.nbcm-t td.nm{text-align:right}.nbcm-t td.cm{background:#e2efda;font-size:15px}'+
+ '.nbcm-chk tr.hd td.nm,.nbcm-chk tr.hd td.rl,.nbcm-chk tr.hd td.sg{background:#ffff99}.nbcm-chk tr.mb td.nm,.nbcm-chk tr.mb td.rl,.nbcm-chk tr.mb td.sg{background:#fff2cc}'+
+ '.nbcm-chk.cmp td{height:6.3mm;font-size:13.5px;padding-top:0;padding-bottom:0}.nbcm-chk.cmp td.cm{font-size:14px}'+
+ '.nbcm-sub{text-align:center;font-size:20px;font-weight:900;margin:2mm 0 5mm;color:#b71c1c}'+
+ '.nbcm-app{border-width:.8mm}.nbcm-app th{background:#ffe699;height:16mm;font-size:22px}.nbcm-app td{height:15mm;font-size:19px;background:#daf5f5}.nbcm-app td.n{background:#ffe699;font-size:20px}.nbcm-app td.rl{text-align:center;font-size:21px}.nbcm-app td.jb{font-size:16px}'+
+ '.nbcm-sig{margin-top:auto;align-self:flex-end;width:70mm;text-align:center;display:flex;flex-direction:column;gap:1.6mm;padding:3mm 0 4mm;font-size:15px;font-weight:900;color:#111}.nbcm-sig b{font-size:15px;min-height:5mm}'+
+ /* ألوان ثابتة كما في النموذج: أقوى من قالب الألوان في المعاينة */
+ X+'.nbcm-t th{background:#daf1f8!important;background-image:none!important;color:#111!important;-webkit-text-fill-color:#111!important;border:.35mm solid #111!important}'+
+ X+'.nbcm-t td{color:#111!important;-webkit-text-fill-color:#111!important;border:.35mm solid #111!important;background-image:none!important}'+
+ X+'.nbcm-t td.n{background:#daf1f8!important}'+X+'.nbcm-t td.cm{background:#e2efda!important}'+
+ X+'.nbcm-chk tr.hd td.nm,'+X+'.nbcm-chk tr.hd td.rl,'+X+'.nbcm-chk tr.hd td.sg{background:#ffff99!important}'+
+ X+'.nbcm-chk tr.mb td.nm,'+X+'.nbcm-chk tr.mb td.rl,'+X+'.nbcm-chk tr.mb td.sg{background:#fff2cc!important}'+
+ X+'.nbcm-app th{background:#ffe699!important}'+X+'.nbcm-app td{background:#daf5f5!important}'+X+'.nbcm-app td.n{background:#ffe699!important}';
+function print(P,title){
+  if(!P.length){ alert('لا توجد أوراق.'); return; }
+  var main=''; try{ main=document.getElementById('mainStyles').textContent; }catch(e){}
+  var ff=''; try{ ff=getComputedStyle(document.body).fontFamily; }catch(e){}
+  var frame=document.createElement('iframe'); frame.style.cssText='position:fixed;left:-10000px;top:0;width:210mm;height:297mm;border:0;background:#fff'; document.body.appendChild(frame);
+  var doc=frame.contentDocument||frame.contentWindow.document; doc.open();
+  doc.write('<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>'+esc(title)+'</title><style>'+main+'</style><style>'+PCSS+'@page{size:A4 portrait;margin:8mm}html,body{margin:0!important;padding:0!important;background:#fff!important;font-family:'+ff+'}'+
+    '.nbcm-pg{width:194mm!important;height:279mm!important;margin:0 auto!important;page-break-after:always;break-after:page}.nbcm-pg:last-child{page-break-after:auto;break-after:auto}</style></head><body><div id="nbcmDoc">'+P.join('')+'</div></body></html>');
+  doc.close();
+  setTimeout(function(){ try{ printIframeNow(frame); }catch(e){ alert('تعذرت الطباعة.'); } },650);
+  setTimeout(function(){ if(frame.parentNode) frame.remove(); },120000);
+}
+
+/* ---------- الواجهة ---------- */
+var TAB='chk';
+var VCSS=PCSS+
+ '#view-nb-comm .cm-hero{position:relative;overflow:hidden;padding:20px 22px;border-radius:22px;color:#fff;background:linear-gradient(135deg,#4a148c,#6a1b9a 50%,#00897b);box-shadow:0 14px 30px rgba(74,20,140,.25)}'+
+ '#view-nb-comm#view-nb-comm .cm-hero h2{margin:0!important;color:#fff!important;font-size:23px!important}#view-nb-comm .cm-hero p{margin:6px 0 0;opacity:.92;font-size:13.5px;line-height:1.7}'+
+ '#view-nb-comm .cm-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}#view-nb-comm .cm-tabs button{border:1.5px solid #d1c4e9;background:#fff;color:#4a148c;border-radius:999px;padding:9px 18px;font:inherit;font-weight:900;font-size:14px;cursor:pointer}'+
+ '#view-nb-comm .cm-tabs button.on{background:#6a1b9a;border-color:#6a1b9a;color:#fff;box-shadow:0 6px 14px rgba(106,27,154,.3)}'+
+ '#view-nb-comm .cm-bar{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;background:var(--surface,#fff);border-radius:16px;padding:12px 14px;box-shadow:0 4px 14px rgba(15,23,42,.06);margin:12px 0}'+
+ '#view-nb-comm .cm-bar label{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:13px}#view-nb-comm .cm-bar .sp{flex:1}'+
+ '#view-nb-comm select,#view-nb-comm input[type=text]{padding:7px 9px;border-radius:10px;border:1px solid #cfd8dc;font:inherit;font-size:13.5px;background:#fff;color:#111;min-width:0}'+
+ '#view-nb-comm .cm-btn{border:1.5px solid #d1c4e9;background:#fff;color:#4a148c;border-radius:10px;padding:7px 12px;font:inherit;font-weight:900;font-size:13px;cursor:pointer}#view-nb-comm .cm-btn.go{background:linear-gradient(135deg,#2e7d32,#43a047);color:#fff;border-color:#2e7d32}#view-nb-comm .cm-btn.del{color:#c62828;border-color:#ffcdd2}'+
+ '#view-nb-comm .cm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}'+
+ '#view-nb-comm .cm-card{background:var(--surface,#fff);border-radius:16px;padding:12px;box-shadow:0 4px 14px rgba(15,23,42,.07);border-top:4px solid #8e24aa;display:flex;flex-direction:column;gap:8px}'+
+ '#view-nb-comm .cm-card h4{margin:0;display:flex;align-items:center;gap:6px;font-size:15px}#view-nb-comm .cm-card h4 input{flex:1;font-weight:900}'+
+ '#view-nb-comm .cm-row{display:grid;grid-template-columns:72px 1fr;gap:6px;align-items:center}#view-nb-comm .cm-row b{font-size:12.5px;color:#6a1b9a}#view-nb-comm .cm-row.hd b{color:#b28704}'+
+ '#view-nb-comm .cm-cnt{display:flex;align-items:center;gap:6px;justify-content:space-between;background:#f6f0fb;border-radius:12px;padding:5px 8px;font-weight:800;font-size:13px}'+
+ '#view-nb-comm .cm-cnt button{width:34px;height:34px;border-radius:50%;border:0;background:#8e24aa;color:#fff;font-size:20px;font-weight:900;cursor:pointer;line-height:1}#view-nb-comm .cm-cnt button:disabled{opacity:.35}'+
+ '#view-nb-comm .cm-app{background:var(--surface,#fff);border-radius:16px;padding:12px;box-shadow:0 4px 14px rgba(15,23,42,.07);display:flex;flex-direction:column;gap:8px;max-width:720px}'+
+ '#view-nb-comm .cm-app .cm-row{grid-template-columns:72px 1fr 150px}'+
+ '#view-nb-comm .cm-pv{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;background:#eceff1;border-radius:16px;padding:14px;overflow:auto;margin-top:14px}#view-nb-comm .cm-pw{position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.18);background:#fff;flex:0 0 auto}'+
+ '#view-nb-comm .cm-pw>.nbcm-pg{position:absolute;top:0;right:0;transform-origin:top right}'+
+ '#view-nb-comm .cm-note{font-size:12.5px;opacity:.78;margin:8px 4px 0;line-height:1.8}'+
+ 'html[data-ui-skin^="night"] #view-nb-comm .cm-tabs button,html[data-ui-skin^="night"] #view-nb-comm .cm-btn{background:#1f2430;color:#ce93d8;border-color:#3a2f4a}html[data-ui-skin^="night"] #view-nb-comm .cm-pv{background:#151a22}html[data-ui-skin^="night"] #view-nb-comm .cm-cnt{background:#241c2e}'+
+ 'html[data-ui-skin^="night"] #view-nb-comm select,html[data-ui-skin^="night"] #view-nb-comm input[type=text]{background:#1f2430;color:#eee;border-color:#3a3f4a}';
+function css(){ if(document.getElementById('nbcmCss')) return; var s=document.createElement('style'); s.id='nbcmCss';
+  s.textContent=VCSS+'html.nbx-lock [onclick*="openExamCommittees"]{display:none!important}.exam-module-card.nbcm-tile .emc-icon{background:linear-gradient(135deg,#6a1b9a,#00897b)!important;color:#fff}'; document.head.appendChild(s); }
+function view(){
+  css(); var el=document.getElementById('view-nb-comm');
+  if(!el){ el=document.createElement('div'); el.className='view wide'; el.id='view-nb-comm'; var ref=document.getElementById('view-exams'); if(ref&&ref.parentNode) ref.parentNode.insertBefore(el,ref.nextSibling); else document.body.appendChild(el); }
+  return el;
+}
+/* قائمة الأسماء المنسدلة: الملاك بالاسم الثلاثي + كتابة اسم آخر */
+function nameSel(path,val){
+  var L=staff(), k=nrm(val), has=!val||L.some(function(x){ return nrm(x.n)===k; });
+  return '<select data-cm="'+esc(path)+'"><option value="">— اختر من الملاك —</option>'+(has?'':'<option value="'+esc(val)+'" selected>'+esc(val)+'</option>')+
+    L.map(function(x){ return '<option value="'+esc(x.n)+'"'+(val&&nrm(x.n)===k?' selected':'')+'>'+esc(x.n)+(x.j?' — '+esc(x.j):'')+'</option>'; }).join('')+
+    '<option value="__other">✏️ كتابة اسم آخر…</option>'+(val?'<option value="__clear">✖ مسح الاسم</option>':'')+'</select>';
+}
+function thumbs(P){ return '<div class="cm-pv">'+P.map(function(p){ return '<div class="cm-pw">'+p+'</div>'; }).join('')+'</div>'; }
+function fit(el){
+  var host=el&&el.querySelector('.cm-pv'); if(!host) return; var Wd=host.clientWidth||700, pxmm=96/25.4, pw=194*pxmm, ph=279*pxmm, s=Math.min(.6,Math.max(.25,(Wd-40)/pw));
+  if(Wd<520) s=Math.min(1,(Wd-30)/pw);
+  [].forEach.call(host.querySelectorAll('.cm-pw'),function(w){ w.style.width=(pw*s)+'px'; w.style.height=(ph*s)+'px'; var p=w.firstChild; if(p) p.style.transform='scale('+s+')'; });
+}
+function render(){
+  var el=view(), S=St(), e=curExam(), nst=staff().length, P=TAB==='chk'?chkPages():appPages(), body='';
+  if(TAB==='chk'){
+    body='<div class="cm-bar"><button type="button" class="cm-btn" data-cma="addc">➕ لجنة مادة</button><button type="button" class="cm-btn" data-cma="smart">✨ تعبئة ذكية من الإسناد</button><button type="button" class="cm-btn" data-cma="resetc">↺ المواد من جديد</button><span class="sp"></span><button type="button" class="cm-btn go" onclick="nbCmPrint()">🖨️ معاينة وطباعة / PDF</button></div>'+
+      '<div class="cm-grid">'+S.chk.list.map(function(c,ci){
+        return '<div class="cm-card"><h4>📘 <input type="text" data-cm="chk.'+ci+'.sub" value="'+esc(c.sub)+'" title="اسم المادة"><button type="button" class="cm-btn del" data-cma="delc" data-i="'+ci+'" title="حذف اللجنة">🗑️</button></h4>'+
+          '<div class="cm-row hd"><b>رئيس اللجنة</b>'+nameSel('chk.'+ci+'.head',c.head)+'</div>'+
+          (c.mem||[]).map(function(m,mi){ return '<div class="cm-row"><b>عضو '+ar(mi+1)+'</b>'+nameSel('chk.'+ci+'.mem.'+mi,m)+'</div>'; }).join('')+
+          '<div class="cm-cnt"><button type="button" data-cma="memm" data-i="'+ci+'"'+((c.mem||[]).length<=1?' disabled':'')+'>−</button><span>عدد الأعضاء: '+ar((c.mem||[]).length)+'</span><button type="button" data-cma="memp" data-i="'+ci+'"'+((c.mem||[]).length>=10?' disabled':'')+'>+</button></div></div>';
+      }).join('')+'</div>';
+  } else {
+    body='<div class="cm-bar"><span style="font-weight:900">م/ تشكيل اللجنة التدقيقية</span><span class="sp"></span><button type="button" class="cm-btn go" onclick="nbCmPrint()">🖨️ معاينة وطباعة / PDF</button></div>'+
+      '<div class="cm-app">'+S.app.rows.map(function(r,i){ return '<div class="cm-row'+(i?'':' hd')+'"><b>'+(i?'عضو '+ar(i):'رئيس اللجنة')+'</b>'+nameSel('app.'+i+'.n',r.n)+'<input type="text" data-cm="app.'+i+'.j" value="'+esc(r.j||'')+'" placeholder="العنوان الوظيفي"></div>'; }).join('')+
+      '<div class="cm-cnt"><button type="button" data-cma="appm"'+(S.app.rows.length<=2?' disabled':'')+'>−</button><span>عدد الأعضاء: '+ar(S.app.rows.length-1)+' (مع الرئيس '+ar(S.app.rows.length)+')</span><button type="button" data-cma="appp"'+(S.app.rows.length>=15?' disabled':'')+'>+</button></div></div>';
+  }
+  el.innerHTML='<div class="module-shell"><div class="cm-hero"><h2>👥 اللجان الامتحانية</h2><p>تشكيل لجنة الفحص والتدقيق لكل مادة واللجنة التدقيقية، بأسماء الملاك الثلاثية، ثم معاينة وطباعة أو PDF على ورق A4 بترويسة الامتحانات.</p></div>'+
+    '<div class="cm-tabs"><button type="button" data-cmt="chk" class="'+(TAB==='chk'?'on':'')+'">🔍 لجنة الفحص والتدقيق</button><button type="button" data-cmt="app" class="'+(TAB==='app'?'on':'')+'">🧪 اللجنة التدقيقية</button></div>'+
+    '<div class="cm-bar"><label>الامتحان <select data-cmx="exam">'+Object.keys(EXAMS).map(function(k){ return '<option value="'+k+'"'+(k===e?' selected':'')+'>'+EXAMS[k]+'</option>'; }).join('')+'</select></label><span class="cm-note" style="margin:0">'+(nst?'👤 '+ar(nst)+' اسماً في الملاك':'⚠️ لا توجد أسماء في قسم الملاك — يمكنك كتابة الأسماء يدوياً')+'</span></div>'+
+    body+thumbs(P)+
+    '<p class="cm-note">• '+ar(P.length)+' ورقة A4. التغييرات تُحفظ تلقائياً. في المعاينة يمكن تعديل أي نص قبل الطباعة أو PDF.</p>'+
+    '<div style="margin-top:14px"><button type="button" class="material-btn secondary" onclick="appGoBack()">رجوع خطوة</button></div></div>';
+  fit(el);
+}
+function setPath(path,v){
+  var S=St(), p=path.split('.');
+  if(p[0]==='chk'){ var c=S.chk.list[+p[1]]; if(!c) return; if(p[2]==='sub') c.sub=v; else if(p[2]==='head') c.head=v; else if(p[2]==='mem'){ c.mem[+p[3]]=v; } }
+  else if(p[0]==='app'){ var r=S.app.rows[+p[1]]; if(!r) return; if(p[2]==='n'){ r.n=v; if(v){ var j=jobOf(v); if(j) r.j=j; } } else r.j=v; }
+  save();
+}
+function inView(t){ return t&&t.closest&&t.closest('#view-nb-comm'); }
+document.addEventListener('change',function(e){
+  var t=e.target; if(!inView(t)) return;
+  if(t.getAttribute('data-cmx')==='exam'){ St().exam=t.value===autoExam()?'':t.value; save(); render(); return; }
+  var path=t.getAttribute('data-cm'); if(!path) return; var v=String(t.value||'').trim();
+  if(v==='__other'){ var n=prompt('اكتب الاسم الثلاثي:',''); v=n==null?null:String(n).replace(/\s+/g,' ').trim(); if(v==null){ render(); return; } }
+  else if(v==='__clear') v='';
+  setPath(path,v);
+  if(t.tagName==='SELECT'||/\.sub$/.test(path)) render(); else { var el=document.getElementById('view-nb-comm'); var host=el&&el.querySelector('.cm-pv'); if(host){ var P=TAB==='chk'?chkPages():appPages(); host.outerHTML=thumbs(P); fit(el); } }
+});
+document.addEventListener('click',function(e){
+  var t=e.target; if(!inView(t)) return;
+  var tb=t.closest('[data-cmt]'); if(tb){ TAB=tb.getAttribute('data-cmt'); render(); return; }
+  var b=t.closest('[data-cma]'); if(!b) return; var a=b.getAttribute('data-cma'), S=St(), i=+b.getAttribute('data-i');
+  if(a==='memp'){ var c=S.chk.list[i]; if(c&&c.mem.length<10) c.mem.push(''); }
+  else if(a==='memm'){ var c2=S.chk.list[i]; if(c2&&c2.mem.length>1){ var last=c2.mem[c2.mem.length-1]; if(last&&!confirm('حذف العضو الأخير «'+last+'»؟')) return; c2.mem.pop(); } }
+  else if(a==='delc'){ var c3=S.chk.list[i]; if(!c3||!confirm('حذف «لجنة '+c3.sub+'»؟')) return; S.chk.list.splice(i,1); }
+  else if(a==='addc'){ var s=prompt('اسم المادة:',''); if(!s||!String(s).trim()) return; S.chk.list.push({id:uid(),sub:String(s).trim(),head:'',mem:['','']}); }
+  else if(a==='resetc'){ if(!confirm('إعادة قائمة المواد من مواد المدرسة؟ تبقى الأسماء المكتوبة للمواد الموجودة.')) return;
+    var old={}; S.chk.list.forEach(function(c){ old[nrm(c.sub)]=c; });
+    S.chk.list=defSubjects().map(function(s){ return old[nrm(s)]||{id:uid(),sub:s,head:'',mem:['','']}; }); }
+  else if(a==='smart'){ var n=0;
+    S.chk.list.forEach(function(c){ var T=teachersOf(c.sub).filter(function(x){ return nrm(x)!==nrm(c.head)&&!c.mem.some(function(m){ return nrm(m)===nrm(x); }); });
+      if(!c.head&&T.length){ c.head=T.shift(); n++; }
+      for(var k=0;k<c.mem.length&&T.length;k++){ if(!c.mem[k]){ c.mem[k]=T.shift(); n++; } } });
+    try{ (window.nbAppToast||alert)(n?'✨ مُلئت '+ar(n)+' خانة من معلمي كل مادة (الخانات المملوءة لم تتغير)':'لا توجد خانات فارغة يمكن ملؤها من إسناد المواد'); }catch(x){} }
+  else if(a==='appp'){ if(S.app.rows.length<15) S.app.rows.push({n:'',j:''}); }
+  else if(a==='appm'){ if(S.app.rows.length>2){ var lr=S.app.rows[S.app.rows.length-1]; if(lr.n&&!confirm('حذف العضو الأخير «'+lr.n+'»؟')) return; S.app.rows.pop(); } }
+  else return;
+  save(); render();
+});
+window.addEventListener('resize',function(){ var el=document.getElementById('view-nb-comm'); if(el&&el.offsetParent!==null) fit(el); });
+window.openExamCommittees=function(){ if(!pro()) return; render(); try{ navigateTo('view-nb-comm',{page:'exam-committees'}); }catch(e){} setTimeout(function(){ fit(document.getElementById('view-nb-comm')); },60); };
+window.nbCmPrint=function(){ try{ if(TAB==='chk') print(chkPages(),'لجنة الفحص والتدقيق'); else print(appPages(),'اللجنة التدقيقية'); }catch(x){ alert('تعذرت الطباعة.'); } };
+window.nbCmPages=function(k){ return k==='app'?appPages():chkPages(); };
+function addTile(){
+  var el=document.getElementById('view-exams'), grid=el&&el.querySelector('.exams-home-grid'); if(!grid) return; css();
+  if(!pro()){ [].forEach.call(grid.querySelectorAll('.nbcm-tile'),function(x){ x.remove(); }); return; }
+  if(grid.querySelector('.nbcm-tile')) return;
+  var b=document.createElement('button'); b.type='button'; b.className='exam-module-card nbcm-tile'; b.setAttribute('onclick','openExamCommittees()');
+  b.innerHTML='<span class="emc-icon">👥</span><h3>اللجان الامتحانية</h3><p>لجنة الفحص والتدقيق لكل مادة واللجنة التدقيقية بأسماء الملاك، مع عدد أعضاء تختاره — معاينة وطباعة أو PDF.</p>'; grid.appendChild(b);
+}
+if(typeof window.renderExamsHome==='function'){ var oh=window.renderExamsHome; window.renderExamsHome=function(){ var r=oh.apply(this,arguments); try{ addTile(); }catch(e){} return r; }; try{ renderExamsHome=window.renderExamsHome; }catch(e){} }
+setTimeout(function(){ try{ addTile(); }catch(e){} },400);
 })();
 </script>
 
