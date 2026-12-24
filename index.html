@@ -19115,7 +19115,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.235";
+  const APP_VERSION = "1.99.237";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -20027,6 +20027,7 @@ window.ABOUT_SUPPORT_PHONE = ABOUT_SUPPORT_PHONE;
     }catch(e){}
   };
   function frameSnapshot(frame){
+    try{ if(window.nbSemPrintPages) window.nbSemPrintPages(frame.contentDocument || frame.contentWindow.document); }catch(e){}   /* 1.99.237 */
     var doc = frame.contentDocument;
     var rect = {width: 0, height: 0};
     try{ rect = frame.getBoundingClientRect(); }catch(e){}
@@ -25829,7 +25830,7 @@ function prep(frame,isPdf){
     if(window.nbEl56PrintFix) window.nbEl56PrintFix(d);
     if(window.nbBlankPrep) window.nbBlankPrep(d);
     if(window.nbArabic4Transform) window.nbArabic4Transform(d);
-    widenNames(d); gradebookPrintTune(d); crSequence(d); var gen=isPdf||!realHtmlPrint(d); if(!gen) fitCentralRecord(d); else if(isPdf&&crA4Already(d)) fitCentralRecord(d); /* 1.99.122: معاينة الأندرويد حوّلت السجل الوسطي إلى A4 — ملف PDF يأخذ نفس التصغير فلا يُقص */ fitCards(d); fitNames(d); var ras=gen&&rasterPdfDoc(d); if(gen&&!ras) fitTablesByFont(d); glyphImages(d); fixBidi(d); if(window.nbVerticalHeaderImages) window.nbVerticalHeaderImages(d); sheetPagesFix(d); if(ras) fitWidth(d); else if(gen) paginateForPdf(d); else fitWidth(d);
+    widenNames(d); gradebookPrintTune(d); crSequence(d); var gen=isPdf||!realHtmlPrint(d); if(!gen) fitCentralRecord(d); else if(isPdf&&crA4Already(d)) fitCentralRecord(d); /* 1.99.122: معاينة الأندرويد حوّلت السجل الوسطي إلى A4 — ملف PDF يأخذ نفس التصغير فلا يُقص */ fitCards(d); fitNames(d); var ras=gen&&rasterPdfDoc(d); var semG=gen&&!ras&&/^\s*السجل الفصلي\s*-/.test(d.title||'')&&!(window.nbDezoomOn&&window.nbDezoomOn())&&!!window.nbSemPrintPages; if(semG){ try{ var psS=pageSizeMm(d), feS=d.defaultView.frameElement; if(feS&&psS.w>50){ feS.style.width=Math.floor(mmToPx(psS.w-2*psS.m)-2)+'px'; void d.body.offsetHeight; } }catch(_){} } /* 1.99.237: السجل الفصلي يُقاس بعرض الورقة الحقيقي فلا تصغر خطوطه */ if(gen&&!ras) fitTablesByFont(d); glyphImages(d); fixBidi(d); if(window.nbVerticalHeaderImages) window.nbVerticalHeaderImages(d); sheetPagesFix(d); if(ras) fitWidth(d); else if(gen){ if(!(semG&&window.nbSemPrintPages(d,1))) paginateForPdf(d); } else fitWidth(d);
     /* 1.99.135: الأندرويد — الورقة تُقاس بعرض محتوى الطباعة الحقيقي (الورقة ناقص الهوامش)، ثم يُعاد ضبط الجداول، ثم تُحوَّل zoom إلى تحجيم ثابت */
     try{ if(window.nbDezoomOn&&window.nbDezoomOn()&&!d.querySelector('#pages .page .card')){ var ps0=pageSizeMm(d), fe=d.defaultView&&d.defaultView.frameElement; if(fe&&ps0&&ps0.w>50){ fe.style.setProperty('width',Math.round(mmToPx(ps0.w-2*ps0.m))+'px','important'); fe.style.setProperty('max-width','none','important'); fe.style.setProperty('min-width','0','important'); void d.body.offsetHeight; if(!gen||ras) fitWidth(d); } window.__nbDezoomN=0; window.nbDezoom(d,{maxH:mmToPx(ps0.h-2*ps0.m)*0.98}); } }catch(_){}
   }catch(e){ try{console.warn('nb-fit',e);}catch(_){} }
@@ -28333,6 +28334,7 @@ function semNorm(d){
 }
 function semMerge(body){
   if(!body) return; var pg=[].filter.call(body.children,function(x){ return x.classList.contains('nbsr-page'); }); if(!pg.length) return;
+  [].forEach.call(body.querySelectorAll('.nbsr-page > header.nbsr-rh'),function(x){ x.remove(); });   /* 1.99.237 */
   var t0=null, at=pg[0];
   pg.forEach(function(p){
     [].slice.call(p.childNodes).forEach(function(n){
@@ -28356,7 +28358,7 @@ function semSplit(d,bare){
     var t=semKids(d.body,'TABLE')[0], hd=semKids(d.body,'HEADER')[0]; if(!t||!t.tBodies[0]||!t.tHead) return false;
     var win=d.defaultView, ps=pageSize(d), mm=96/25.4, W=parseFloat(ps.w), H=parseFloat(ps.h), M=parseFloat(ps.margin); if(!(M>=0&&M<40)) M=7;
     var st=d.getElementById('nbsrPvCss'); if(!st){ st=d.createElement('style'); st.id='nbsrPvCss'; d.head.appendChild(st); }
-    st.textContent='.nbsr-page{width:'+W+'mm;min-height:'+H+'mm;padding:'+M+'mm;box-sizing:border-box;background:#fff;position:relative}body .nbsr-page.nbpv-page{margin-bottom:38px!important}.nbsr-page::after{content:attr(data-pn);position:absolute;top:100%;right:0;left:0;padding-top:7px;text-align:center;font:800 13px/18px Tahoma,Arial,sans-serif;color:#fff}body{width:max-content!important;min-width:0!important;min-height:0!important;padding:0!important;background:transparent!important;box-shadow:none!important}';
+    st.textContent='.nbsr-page{width:'+W+'mm;min-height:'+H+'mm;padding:'+M+'mm;box-sizing:border-box;background:#fff;position:relative}body .nbsr-page.nbpv-page{margin-bottom:38px!important}.nbsr-page::after{content:attr(data-pn);position:absolute;top:100%;right:0;left:0;padding-top:7px;text-align:center;font:800 13px/18px Tahoma,Arial,sans-serif;color:#fff}body{width:max-content!important;min-width:0!important;min-height:0!important;padding:0!important;background:transparent!important;box-shadow:none!important}html{overflow:hidden!important}';   /* 1.99.237: التمرير لواجهة المعاينة وحدها (كان الإطار نفسه يلتقط اللمس لأن رقم الورقة الأخيرة خارج ارتفاعه) */
     if(bare) st.textContent='.nbsr-page{width:'+(W-2*M)+'mm;min-height:'+(H-2*M)+'mm;padding:0;margin:0;box-sizing:border-box;background:#fff;position:relative}body{margin:0!important;padding:0!important;min-height:0!important}';
     function mk(){ var p=d.createElement('div'); p.className='nbsr-page nbpv-page'; return p; }
     var kids=[].slice.call(d.body.childNodes).filter(function(n){ return n.nodeType!==1||!/^(SCRIPT|STYLE)$/.test(n.tagName); }), ti=kids.indexOf(t), p1=mk();
@@ -28369,10 +28371,12 @@ function semSplit(d,bare){
     p1.style.removeProperty('width'); if(!p1.getAttribute('style')) p1.removeAttribute('style');
     if(z<1){ t.style.zoom=String(z); t.setAttribute('data-nbpv-z','1'); } else { t.removeAttribute('data-nbpv-z'); if(!t.getAttribute('style')) t.removeAttribute('style'); }
     var rows=[].slice.call(t.tBodies[0].rows), hs=rows.map(function(r,i){ return ((i+1<rows.length?rows[i+1].offsetTop:r.offsetTop+r.offsetHeight)-r.offsetTop)*z; });
-    var Hc=(H-2*M)*mm, th=t.tHead.offsetHeight*z, hh=0;
-    kids.slice(0,ti).forEach(function(n){ if(n.nodeType===1){ var c=win.getComputedStyle(n); if(c.display!=='none') hh+=n.offsetHeight+(parseFloat(c.marginTop)||0)+(parseFloat(c.marginBottom)||0); } });
+    var Hc=(H-2*M)*mm-(bare===2?6:0), th=t.tHead.offsetHeight*z, hh=0, rh=0;
+    kids.slice(0,ti).forEach(function(n){ if(n.nodeType===1){ var c=win.getComputedStyle(n); if(c.display!=='none'){ var nh=n.offsetHeight+(parseFloat(c.marginTop)||0)+(parseFloat(c.marginBottom)||0); hh+=nh; if(n===hd) rh=nh; } } });
     var parts=[[]], left=Hc-hh-th;
-    rows.forEach(function(r,i){ var cur=parts[parts.length-1]; if(cur.length&&hs[i]>left+.5){ cur=[]; parts.push(cur); left=Hc-th; } cur.push(r); left-=hs[i]; });
+    rows.forEach(function(r,i){ var cur=parts[parts.length-1]; if(cur.length&&hs[i]>left+.5){ cur=[]; parts.push(cur); left=Hc-rh-th; } cur.push(r); left-=hs[i]; });
+    /* 1.99.237: الترويسة كاملة في كل ورقة */
+    function headIn(p){ if(!hd) return; var h=hd.cloneNode(true); h.classList.add('nbsr-rh'); h.removeAttribute('id'); h.setAttribute('contenteditable','false'); [].forEach.call(h.querySelectorAll('[id]'),function(x){ x.removeAttribute('id'); }); [].forEach.call([h].concat([].slice.call(h.querySelectorAll('.nbpv-cell'))),function(x){ x.classList.remove('nbpv-cell'); }); p.appendChild(h); }
     /* عرض الأعمدة نفسه في كل الأوراق */
     var cg=t.querySelector(':scope > colgroup');
     if(parts.length>1&&!cg){
@@ -28387,12 +28391,12 @@ function semSplit(d,bare){
       var h2=t.tHead.cloneNode(true); h2.setAttribute('contenteditable','false'); [].forEach.call(h2.querySelectorAll('.nbpv-col,.nbpv-cell,.nbpv-rsel'),function(x){ x.classList.remove('nbpv-col','nbpv-cell','nbpv-rsel'); }); t2.appendChild(h2);
       var b=d.createElement('tbody'); b.className=t.tBodies[0].className; if(!b.className) b.removeAttribute('class');
       if(n0%2){ var o=d.createElement('tr'); o.className='gap nbsr-odd'; o.style.display='none'; b.appendChild(o); } /* تناوب لون الصفوف يستمر من الورقة السابقة */
-      rs.forEach(function(r){ b.appendChild(r); }); n0+=rs.length; t2.appendChild(b); p.appendChild(t2); d.body.insertBefore(p,last.nextSibling); last=p;
+      rs.forEach(function(r){ b.appendChild(r); }); n0+=rs.length; t2.appendChild(b); headIn(p); p.appendChild(t2); d.body.insertBefore(p,last.nextSibling); last=p;
     });
     /* ما بعد الجدول (التواقيع): في الورقة الأخيرة إن اتسعت، وإلا فورقة جديدة كما في الطباعة */
     rest.forEach(function(n){ last.appendChild(n); });
     var need=0; rest.forEach(function(n){ if(n.nodeType===1){ var c=win.getComputedStyle(n); if(c.display!=='none') need+=n.offsetHeight+(parseFloat(c.marginTop)||0); } });
-    if(need>left+.5){ var pf=mk(); d.body.insertBefore(pf,last.nextSibling); rest.forEach(function(n){ pf.appendChild(n); }); }
+    if(need>left+.5){ var pf=mk(); headIn(pf); d.body.insertBefore(pf,last.nextSibling); rest.forEach(function(n){ pf.appendChild(n); }); }
     if(!bare){ var pgs=d.body.querySelectorAll(':scope > .nbsr-page'), ad=function(n){ return String(n).replace(/\d/g,function(c){ return '٠١٢٣٤٥٦٧٨٩'[c]; }); }; [].forEach.call(pgs,function(p,i){ p.setAttribute('data-pn','ورقة '+ad(i+1)+' من '+ad(pgs.length)); }); }
     done=true;
   }catch(e){ try{ semMerge(d.body); var s0=d.getElementById('nbsrPvCss'); if(s0) s0.remove(); console.warn('nb-sem-pages',e); }catch(_){} }
@@ -28415,6 +28419,19 @@ window.nbSemSheets=function(d){
     [].forEach.call(d.querySelectorAll('.nbsr-page'),function(p){ p.classList.remove('nbpv-page'); });
     return back;
   }catch(e){ return null; }
+};
+/* 1.99.237: الطباعة وPDF على ويندوز والمتصفح: أكثر من ورقة ← أوراق منفصلة بترويسة في كل ورقة. الورقة الواحدة لا يتغير فيها شيء */
+window.nbSemPrintPages=function(d,one){
+  try{
+    if(!d||!d.body||!/^\s*السجل الفصلي\s*-/.test(d.title||'')||d.getElementById('nbsrPrCss')) return;
+    if(window.nbDezoomOn&&window.nbDezoomOn()) return;   /* الأندرويد له مساره (nbSemSheets) */
+    var back=window.nbSemSheets(d); if(!back) return;
+    if(!one&&d.querySelectorAll('.nbsr-page').length<2){ back(); return; }
+    if(d.querySelectorAll('.nbsr-page').length>1) semSplit(d,2);
+    var P=d.querySelectorAll('.nbsr-page'), s=d.createElement('style'); s.id='nbsrPrCss';
+    s.textContent='.nbsr-page{width:auto!important;min-height:0!important;break-inside:avoid}.nbsr-page:not(.nbsr-last){break-after:page;page-break-after:always}'; d.head.appendChild(s);
+    [].forEach.call(P,function(p){ p.classList.remove('nbpv-page'); }); P[P.length-1].classList.add('nbsr-last'); return true;
+  }catch(e){ try{ console.warn('nb237',e); }catch(_){} }
 };
 function semCount(d){ return d.querySelectorAll('body > .nbsr-page').length; }
 function rawHtml(doc,forPrint){
@@ -28482,7 +28499,7 @@ window.addEventListener('resize',function(){ setTimeout(fitZoom,60); });
 function syncHeight(){
   if(!PV||!PV.frame) return;
   try{ var d=PV.frame.contentDocument; if(!d||!d.body) return;
-    var h=Math.ceil(d.body.getBoundingClientRect().bottom+24);
+    var h=Math.ceil(d.body.getBoundingClientRect().bottom+(semCount(d)?46:24));
     var min=PV.stage.clientHeight;
     var nh=Math.max(min,h)+'px'; if(PV.frame.style.height!==nh) PV.frame.style.height=nh;
   }catch(e){}
@@ -31047,7 +31064,7 @@ window.renderHomeView=function(){
       list.push({locked: locked, id: a.id, grade: a.grade, sectionId: a.sectionId, sectionLabel: sec.label || '', subject: a.subject, layout: lay, max: li.max, pass: li.pass, flags: li.flags, term1BestTwo: !!(rec && rec.term1BestTwo), levels: !!a.levels, lvMax: (a.levels && window.nbLvGrades && window.nbLvGrades()) ? window.nbLvMax(a.grade) : 0, students: students, rows: rows, levelRows: levelRows, drops: dropsOf(sec)});
     });
     var school = (typeof APP !== 'undefined' && APP.school) || {};
-    var pkg = {v: 1, at: now(), hostId: hostCfg().id || '', school: {name: school.name || 'المدرسة', stage: stage(), recordName: recordName()}, teacher: {id: t.id, name: t.name}, assignments: list};
+    var pkg = {v: 1, at: now(), hostId: hostCfg().id || '', school: {name: school.name || 'المدرسة', stage: stage(), recordName: recordName(), av: String(window.__nbAppVersion || '')}, teacher: {id: t.id, name: t.name}, assignments: list};
     var r = rolesOf(t);
     if(r.att || r.attMine || r.parents || r.principal || r.records || r.questions || r.photos){
       pkg.roles = r;
@@ -31511,7 +31528,11 @@ window.renderHomeView=function(){
     }, function(){ obBusy[sc.hostId] = 0; });
   }
 
+  /* 1.99.236: نسخة التطبيق التي قرأت القوائم — بعد تحديث التطبيق لا نقبل «لا جديد»، لأن النسخة القديمة أهملت الحقول الجديدة */
+  function appV(){ return String(window.__nbAppVersion || ''); }
+  function qstRescue(sc){ var vw = viewOf(sc); if(vw && !vw.qst && rolesOf(sc).records && sc.pkgRaw && Array.isArray(sc.pkgRaw.qst)){ vw.qst = clone(sc.pkgRaw.qst); saveView(); return true; } return false; }
   function mergePkg(sc, pkg){
+    sc.mergedV = appV(); sc.hostV = String((pkg.school && pkg.school.av) || '');
     sc.name = pkg.school.name; sc.stage = pkg.school.stage || sc.stage || D.me.stage; sc.recordName = pkg.school.recordName || recName(sc.stage);
     sc.teacherId = pkg.teacher.id; sc.teacherName = pkg.teacher.name; sc.pkgAt = pkg.at;
     if(!String(D.me.name || '').trim() && pkg.teacher && pkg.teacher.name) D.me.name = String(pkg.teacher.name).trim().slice(0, 60);   /* 1.99.157: الاسم والمرحلة من البرنامج الرئيسي */
@@ -31600,6 +31621,7 @@ window.renderHomeView=function(){
 
   /* ---------- المزامنة ---------- */
   var syncing = {}, LIVE = {};
+  function qstSig(sc){ if(V.page !== 'qayd') return ''; var w = viewOf(sc) || {}; try{ return JSON.stringify([w.qst, w.qayd, w.qaydP]); }catch(e){ return ''; } }   /* 1.99.236: وصول قيود جديدة يحدّث الشاشة المفتوحة */
   function sync(sc, quiet){
     var T = window.__DLS && window.__DLS.T;
     var natOk = !!(window.DaragatNative && typeof window.DaragatNative.dlsSignal === 'function');
@@ -31608,7 +31630,7 @@ window.renderHomeView=function(){
     syncing[sc.hostId] = true; var hb = quiet === 'beat', changed = false; if(hb) updateStatus(); else softRender();
     var pushTs = 0, gU = 0, sOpt = null;
     return T.session(sOpt = {hostId: sc.hostId, hint: [sc.hint || ''].concat(sc.hints || []).filter(Boolean).join(','), token: sc.token, name: D.me.name || sc.teacherName,
-      cloud: sc.cloud || null, cloudFirst: !!sc.cloud && (sc.lastVia === 'cloud' || !natOk), pkgH: sc.pkgH || null, pkgRaw: sc.pkgRaw || null,
+      cloud: sc.cloud || null, cloudFirst: !!sc.cloud && (sc.lastVia === 'cloud' || !natOk), pkgH: sc.mergedV === appV() ? (sc.pkgH || null) : null, pkgRaw: sc.pkgRaw || null,
       push: function(pkg0, lan){ pushTs = now(); gU = gradeUpto(sc); var it = buildItems(sc, false, gU, lan === true); sOpt.__pt = pushTs; sOpt.__gU = gU === Infinity ? pushTs : gU; return it; }})
     .then(function(out){
       if(out.welcome){ sc.token = out.welcome.token || sc.token; if(out.welcome.fileKey) sc.fileKey = out.welcome.fileKey; if(out.welcome.teacher && out.welcome.teacher.id) sc.tid = out.welcome.teacher.id; if('cloud' in out.welcome){ if(sc.cloud && !out.welcome.cloud) delete sc.pkgH; sc.cloud = out.welcome.cloud || null; } }
@@ -31621,7 +31643,7 @@ window.renderHomeView=function(){
       sc.lastErrCode = '';
       /* 1.99.119: وصل إرسال أحدث مباشرة — لم يعد للمحفوظ على الإنترنت حاجة */
       if(sc.outbox && out.ack && pushTs && pushTs >= (+sc.outbox.pt || 0)){ var obk = sc.outbox.key; sc.outbox = null; if(sc.cloud && window.__nbCloud && window.__nbCloud.del){ window.__nbCloud.del(sc.cloud, 'p/' + obk); window.__nbCloud.del(sc.cloud, 'a/' + obk); } }
-      if(out.pkg){ var b0 = ''; try{ b0 = JSON.stringify(sc.assignments || []) + ':' + JSON.stringify(sc.roles || sc.extra || ''); }catch(x){} mergePkg(sc, out.pkg); try{ changed = b0 !== JSON.stringify(sc.assignments || []) + ':' + JSON.stringify(sc.roles || sc.extra || ''); }catch(x){ changed = true; } }   /* 1.99.120: مقارنة كاملة — تغيّر درجة بنفس عدد الأرقام (٦←٤) كان لا يُحدّث الشاشة المفتوحة */
+      if(out.pkg){ var q0 = qstSig(sc), b0 = ''; try{ b0 = JSON.stringify(sc.assignments || []) + ':' + JSON.stringify(sc.roles || sc.extra || ''); }catch(x){} mergePkg(sc, out.pkg); try{ changed = b0 !== JSON.stringify(sc.assignments || []) + ':' + JSON.stringify(sc.roles || sc.extra || ''); }catch(x){ changed = true; } if(V.page === 'qayd' && q0 !== qstSig(sc)) changed = true; }   /* 1.99.120: مقارنة كاملة — تغيّر درجة بنفس عدد الأرقام (٦←٤) كان لا يُحدّث الشاشة المفتوحة */
       if(out.ack) changed = true;
       sc.lastSync = now(); sc.lastOk = true; LIVE[sc.hostId] = now(); save();
       if(!quiet || out.ack) toast(out.ack ? ackText(sc, out.ack) : '✅ تم تحديث قوائمك من «' + sc.name + '»');
@@ -32608,7 +32630,13 @@ window.renderHomeView=function(){
     var ix = qstIndex(sc); return '<div class="u-card qs-c">' + qstHead() + (L.slice(0, 60).map(function(x, i){ return qstRow(sc, x[0], i, ix, x[1]); }).join('') || '<div class="u-empty">لا يوجد طالب مطابق.</div>') + (L.length > 60 ? '<p class="u-note">يظهر أول ٦٠ من ' + ar(L.length) + ' — أكمل كتابة الاسم.</p>' : '') + '</div>'; }
   function qstRes(sc, u){ return String(u.cq || '').trim() ? qstFind(sc, u.cq) : qstGrid(sc, u); }
   function renderQst(sc, u){
-    if(!(viewOf(sc) || {}).qst) return '<div class="u-card u-empty">لعرض الصفوف والشعب حدّث البرنامج الرئيسي في المدرسة إلى آخر نسخة، ثم اضغط «🔄 مزامنة».</div>';
+    if(!(viewOf(sc) || {}).qst) qstRescue(sc);
+    if(!(viewOf(sc) || {}).qst){   /* 1.99.236: جلب كامل تلقائي مرة واحدة، ثم زر واضح */
+      var hv = sc.hostV, bsy = !!syncing[sc.hostId];
+      if(!qstTry[sc.hostId] && !bsy){ qstTry[sc.hostId] = 1; bsy = true; setTimeout(function(){ delete sc.pkgH; sync(sc, 'beat').then(function(){ softRender(); }); }, 0); }
+      return '<div class="u-card u-empty">' + (bsy ? '<span class="u-spin d"></span> جاري جلب الصفوف والشعب من جهاز المدرسة…' : 'لم تصل الصفوف والشعب من جهاز المدرسة بعد.<br>' + (sc.lastOk === false ? esc(sc.lastErr || 'تعذر الاتصال بجهاز المدرسة.') : hv ? 'نسخة البرنامج في المدرسة: ' + esc(hv) : sc.mergedV !== appV() ? 'تأكد أن البرنامج مفتوح في جهاز المدرسة، ثم اضغط الزر.' : 'البرنامج المفتوح في جهاز المدرسة نسخة أقدم من المطلوب. أغلقه وافتحه من جديد حتى يكتمل تحديثه.') +
+        '<button type="button" class="u-btn" style="width:100%;margin-top:12px" data-a="qyd-get">🔄 جلب الصفوف والشعب</button>') + '</div>';
+    }
     var g = null, sec = null; if(u.sec) viewOf(sc).qst.forEach(function(x){ x.s.forEach(function(y){ if(x.g + '|' + y.id === u.sec){ g = x; sec = y; } }); });
     if(!sec) return '<div class="u-search"><input class="u-in" data-q="qst" placeholder="ابحث باسم الطالب أو رقم القيد…" value="' + esc(u.cq || '') + '" autocomplete="off"></div><div data-res="qst" style="display:grid;gap:12px">' + qstRes(sc, u) + '</div>';
     var c = qstStat(sc, sec), ix = qstIndex(sc), F = u.f === 'no', L = sec.st.map(function(st, i){ return [st, i]; }).filter(function(x){ return !F || !qstVal(sc, x[0]).no; });
@@ -32617,7 +32645,7 @@ window.renderHomeView=function(){
       '<div class="u-chips"><button type="button" class="u-chip' + (!F ? ' on' : '') + '" data-pk="qyd-f" data-v="">الكل ' + ar(c.t) + '</button><button type="button" class="u-chip' + (F ? ' on' : '') + '" data-pk="qyd-f" data-v="no">بلا قيد ' + ar(c.t - c.n) + '</button></div>' +
       '<div class="u-card qs-c">' + qstHead() + (L.map(function(x){ return qstRow(sc, x[0], x[1], ix); }).join('') || '<div class="u-empty">✅ كل طلاب الشعبة لهم أرقام قيد.</div>') + '</div><p class="u-note" style="text-align:center">يُحفظ تلقائياً أثناء الكتابة، ويصل عند الاتصال إلى «بيانات الطلاب» و«القيود» في البرنامج.</p>';
   }
-  var qsT = {};
+  var qsT = {}, qstTry = {};
   function qstCommit(t){
     var sc = curSc(); if(!sc || !root) return; var sid = t.getAttribute('data-qs'), row = t.closest('[data-qr]'); if(!row) return; clearTimeout(qsT[sid]);
     var a = row.querySelector('[data-k="no"]'), b = row.querySelector('[data-k="pg"]'); if(!qstSet(sc, sid, qstNum(a.value, 40), qstNum(b.value, 12))) return;
@@ -33923,6 +33951,7 @@ window.renderHomeView=function(){
     }
     if(xs && /^(qyd|qp)-/.test(a || '')){
       var xid = b.getAttribute('data-id');
+      if(a === 'qyd-get'){ delete xs.pkgH; sync(xs, false).then(function(){ softRender(); }); return; }
       if(a === 'qyd-use'){ if(qstSet(xs, xid, qstNum(b.getAttribute('data-no'), 40), qstNum(b.getAttribute('data-pg'), 12))) render(); return; }
       if(a === 'qyd-add'){ qydForm(xs, ''); return; }
       if(a === 'qyd-edit'){ qydForm(xs, xid); return; }
@@ -52008,6 +52037,13 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['1.99.237','24 كانون الأول 2026',[
+  ['🗂️','السجل الفصلي: ترويسة في كل ورقة','عندما يمتد السجل إلى ورقة ثانية أو أكثر تتكرر الترويسة كاملة في كل ورقة، في المعاينة والطباعة وملف PDF.','السجلات ← السجل الفصلي'],
+  ['👆','السجل الفصلي: تمرير سلس في المعاينة','عُولج تعثر التمرير بين أوراق هذا السجل في واجهة المعاينة.','السجلات ← السجل الفصلي ← طباعة']
+ ]],
+ ['1.99.236','23 كانون الأول 2026',[
+  ['🔄','تطبيق الأستاذ: ظهور الصفوف والشعب في القيود','عُولجت حالة بقاء رسالة «حدّث البرنامج الرئيسي» رغم التحديث: بعد كل تحديث لتطبيق الأستاذ تُجلب القوائم كاملة مرة واحدة تلقائياً.','تطبيق الأستاذ ← القيود ← قيود المدرسة']
+ ]],
  ['1.99.235','23 كانون الأول 2026',[
   ['🏫','تطبيق الأستاذ: القيود حسب الصف والشعبة','«قيود المدرسة» تعرض كل الصفوف والشعب، وعند اختيار الشعبة تُكتب أرقام القيود والصفحات أمام أسماء الطلاب وتُحفظ تلقائياً في بيانات الطلاب وفي قسم القيود.','تطبيق الأستاذ ← القيود ← قيود المدرسة'],
   ['📄','تطبيق الأستاذ: رقم الصفحة','خانة «رقم الصفحة» في إضافة القيد وتعديله، وقيود الأعوام السابقة لم تعد تقترح أسماء الطلاب الحاليين.','تطبيق الأستاذ ← القيود']
