@@ -1845,5 +1845,277 @@ body.jd-mode #jdWrap{display:block}
 })();
 </script>
 
+
+<!-- ===================== قسم «الحسابات» (حسابات المدارس الأهلية) =====================
+     مستقل عن قسمي «الإدارة» و«الجدول»: يقرأ ويكتب في activation/hisabat/accounts فقط. -->
+<style id="hs-css">
+#hsWrap{display:none}
+body.hs-mode #dashPage>nav.tabs,body.hs-mode #srchBar,body.hs-mode #dashPage>main,body.hs-mode #jdWrap{display:none!important}
+body.hs-mode #hsWrap{display:block}
+#hsWrap main{max-width:1400px;margin:0 auto;padding:12px}
+@media(max-width:760px){.appsw{flex-wrap:wrap;justify-content:center}.appsw button{padding:8px 11px}}
+</style>
+<script>
+/* ===== hisabat-admin v1 ===== */
+(function(){
+  'use strict';
+  var JP='activation/hisabat/accounts';
+  /* يجب أن تطابق سرّ برنامج الحسابات حرفيًا */
+  var SEC='FINANCE-ACCOUNTS-HN-2026';
+  var ALPHA='23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+  var EPOCH=Date.UTC(2026,0,1);
+  var LS_APP='daragat_admin_app_hisabat';
+  var PL={daily:{t:'D',d:1,l:'يومي'},monthly:{t:'M',d:30,l:'شهري'},yearly:{t:'Y',d:365,l:'سنوي'},permanent:{d:0,l:'دائم'}};
+  var acc={}, tab='all', q='', started=false;
+
+  /* ---------- مفاتيح مطابقة لبرنامج الحسابات ---------- */
+  function h32(s){ var h=0x811c9dc5; for(var i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=(h+((h<<1)+(h<<4)+(h<<7)+(h<<8)+(h<<24)))>>>0; } return h>>>0; }
+  function wide(s,r){ var o='',x=s; for(var i=0;i<(r||4);i++){ x=s+'|'+i+'|'+h32(x+i); o+=('00000000'+h32(x).toString(16)).slice(-8); } return o.toUpperCase(); }
+  function nk(s){ return String(s==null?'':s).replace(/[٠-٩]/g,function(d){return String(d.charCodeAt(0)-0x0660);}).replace(/[۰-۹]/g,function(d){return String(d.charCodeAt(0)-0x06F0);}).toUpperCase().replace(/[^0-9A-Z]/g,''); }
+  function pick(h,n){ var o=''; for(var i=0;i<n;i++) o+=ALPHA[parseInt(h.substr(i*2,2),16)%ALPHA.length]; return o; }
+  function permKey(dev){ return pick(wide(SEC+'#'+nk(dev)+'#'+SEC,6),16); }
+  function enc31(n){ var s=''; for(var i=0;i<4;i++){ s=ALPHA[n%31]+s; n=Math.floor(n/31); } return s; }
+  function timedKey(dev,t,expMs){ var body=t+enc31(Math.ceil((expMs-EPOCH)/3600000)); return 'T'+body+pick(wide(SEC+'#TIMED#'+nk(dev)+'#'+body+'#'+SEC,5),12); }
+  function keyFor(dev,plan,exp){ return plan==='permanent'?permKey(dev):timedKey(dev,PL[plan].t,exp); }
+  function fmtKey(k){ k=nk(k); if(k.length===16) return k.replace(/(.{4})/g,'$1-').slice(0,-1); if(k.length===18) return k.slice(0,6)+'-'+k.slice(6,10)+'-'+k.slice(10,14)+'-'+k.slice(14); return k; }
+  function fmtDev(d){ d=nk(d); return d.length===12?d.replace(/(.{4})/g,'$1-').slice(0,-1):d; }
+  function expFor(plan){ return plan==='permanent'?0:Date.now()+PL[plan].d*86400000; }
+  window.__hsKeys={permKey:permKey,timedKey:timedKey,keyFor:keyFor};
+
+  /* ---------- أدوات ---------- */
+  function E(s){ return esc(s); }
+  function J(s){ return jsq(s); }
+  function plab(p){ return (PL[p]||{}).l||p||'—'; }
+  function TS(){ return firebase.database.ServerValue.TIMESTAMP; }
+  function R(k){ return db.ref(JP+'/'+k); }
+  function stopped(r){ return !!(r.accountDisabled||['suspended','deleted','cancelled'].indexOf(r.status)>=0); }
+  function expired(r){ return r.status==='approved'&&r.plan!=='permanent'&&toTs(r.expiresAt)&&toTs(r.expiresAt)<Date.now(); }
+  function stLabel(r){ if(stopped(r)) return 'موقوف'; if(expired(r)) return 'منتهي'; return {pending:'بانتظار الموافقة',approved:'مفعّل',rejected:'مرفوض',device_transfer_pending:'نقل جهاز'}[r.status]||r.status||'—'; }
+  function stClass(r){ if(stopped(r)||r.status==='rejected'||expired(r)) return 'rejected'; if(r.status==='approved') return 'approved'; if(r.status==='device_transfer_pending') return 'conflict'; return 'pending'; }
+  function list(){ return Object.keys(acc).map(function(k){ var v=acc[k]||{}; return Object.assign({key:k,email:v.email||k.replace(/,/g,'.')},v); }); }
+  function waTo(phone,text){ var d=normIraqPhone(phone||''), w=waPhone(d); if(!/^07\d{9}$/.test(d)||!w) return ''; return 'https://wa.me/'+w+'?text='+encodeURIComponent(text||'السلام عليكم، بخصوص برنامج حسابات المدارس الأهلية'); }
+  function pickV(btn,id){ var b=btn&&btn.closest&&btn.closest('tr,.acct-card'); var el=b?b.querySelector('#'+CSS.escape(id)):null; return (el||document.getElementById(id)||{value:''}).value; }
+
+  /* ---------- الإجراءات ---------- */
+  function setActive(k,plan,amount,isChange){
+    var r=acc[k]||{}; var dev=r.deviceCode;
+    if(!PL[plan]){ alert('اختر مدة صحيحة'); return; }
+    if(!dev||nk(dev).length!==12){ alert('لا يوجد رمز جهاز صحيح لهذا الحساب'); return; }
+    if(isChange && !confirm('تغيير اشتراك '+(r.schoolName||r.email)+' إلى: '+plab(plan)+'؟\nتبدأ المدة الجديدة من الآن.')) return;
+    var exp=expFor(plan);
+    var patch={status:'approved',accountDisabled:false,disabledReason:null,plan:plan,expiresAt:exp,licKey:keyFor(dev,plan,exp)};
+    if(!r.approvedAt) patch.approvedAt=TS();
+    if(isChange){ patch.planChangedAt=TS(); patch.previousPlan=r.plan||null; patch.previousExpiresAt=r.expiresAt||0; }
+    if(amount!==undefined&&String(amount).trim()!=='') patch.paidAmount=String(amount).trim();
+    R(k).update(patch).then(function(){ alert('✅ تم التفعيل: '+plab(plan)+(exp?'\nينتهي: '+fmtDate(exp):'')+'\nسيتفعّل البرنامج عند العميل تلقائيًا'); }).catch(function(e){ alert('❌ تعذر الحفظ: '+e.message); });
+  }
+  window.hsApprove=function(btn,k){ setActive(k,pickV(btn,'hspl-'+k),pickV(btn,'hspa-'+k),false); };
+  window.hsChange=function(btn,k){ setActive(k,pickV(btn,'hspl-'+k),pickV(btn,'hspa-'+k),true); };
+  window.hsReject=function(k){ if(!confirm('رفض طلب التفعيل؟')) return; R(k).update({status:'rejected'}); };
+  window.hsStop=function(k){ if(!confirm('⏹ إيقاف الحساب؟\nيُقفل البرنامج عند العميل عند اتصاله بالإنترنت، وبياناته لا تُحذف.')) return; R(k).update({status:'suspended',accountDisabled:true,disabledReason:'تم إيقاف الحساب من الإدارة',suspendedAt:TS()}).catch(function(e){ alert(e.message); }); };
+  window.hsDel=function(k){ var r=acc[k]||{}; if(!confirm('🗑 حذف السجل نهائيًا؟\n'+(r.email||k)+'\n\nالحذف يزيل السجل من اللوحة فقط ولا يوقف جهازًا مفعّلًا. لإيقاف الجهاز اضغط «إيقاف» أولًا وانتظر ظهوره متصلًا.')) return; R(k).remove().catch(function(e){ alert(e.message); }); };
+  window.hsTransferOk=function(k){
+    var r=acc[k]||{}, nd=r.pendingDeviceCode;
+    if(!nd){ alert('لا يوجد جهاز جديد في الطلب'); return; }
+    var was=r.statusBeforeTransfer==='approved'||!!r.approvedAt||!!r.legacy;
+    var same=nk(nd)===nk(r.deviceCode);
+    var plan=PL[r.plan]?r.plan:'monthly';
+    if(!was && !confirm('⚠️ هذا الحساب لم يُفعَّل من قبل.\nالموافقة على النقل ستجعله مفعّلًا ('+plab(plan)+').\nمتابعة؟')) return;
+    if(was && !confirm(same?'✅ الموافقة على تسجيل الدخول على الجهاز نفسه؟':'✅ الموافقة على '+(r.loginRequest?'تسجيل الدخول ونقل':'نقل')+' الاشتراك للجهاز الجديد؟\nيتوقف الجهاز القديم عند اتصاله بالإنترنت.')) return;
+    var exp=plan==='permanent'?0:(toTs(r.expiresAt)>Date.now()?toTs(r.expiresAt):expFor(plan));
+    R(k).update({status:'approved',accountDisabled:false,disabledReason:null,plan:plan,expiresAt:exp,licKey:keyFor(nd,plan,exp),
+      previousDeviceCode:r.deviceCode||null,deviceCode:nd,lastSeenDevice:r.pendingDeviceInfo||r.lastSeenDevice||null,
+      pendingDeviceCode:null,pendingDeviceInfo:null,statusBeforeTransfer:null,transferApprovedAt:TS(),approvedAt:r.approvedAt||TS(),
+      pwHash:r.pendingPwHash||r.pwHash||null, pendingPwHash:null, loginRequest:null})
+      .then(function(){ alert('✅ تم نقل الاشتراك'); }).catch(function(e){ alert(e.message); });
+  };
+  window.hsTransferNo=function(k){ var r=acc[k]||{}; if(!confirm(r.loginRequest?'رفض طلب تسجيل الدخول؟':'رفض طلب النقل؟')) return; R(k).update({status:r.statusBeforeTransfer||'pending',pendingDeviceCode:null,pendingDeviceInfo:null,statusBeforeTransfer:null,pendingPwHash:null,loginRequest:null}); };
+  /* كلمة سر الحساب: تُحفظ مشفّرة فقط (لا تُخزَّن كما هي حمايةً للزبائن)، والإدارة تعيّن كلمة جديدة وترسلها للزبون */
+  function pwHashFor(email,pw){ return wide(SEC+'#PW#'+String(email||'').trim().toLowerCase()+'#'+String(pw||''),6); }
+  window.hsSetPw=function(k){
+    var r=acc[k]||{}, em=r.email||k.replace(/,/g,'.');
+    var pw=prompt('🔑 كلمة سر جديدة لحساب:\n'+em+'\n(6 أحرف على الأقل — أرسلها للزبون بعد الحفظ)','');
+    if(pw==null) return; pw=String(pw).trim();
+    if(pw.length<6){ alert('كلمة السر 6 أحرف على الأقل'); return; }
+    R(k).update({pwHash:pwHashFor(em,pw),pwSetAt:TS(),pwSetByAdmin:true,pendingPwHash:null}).then(function(){
+      var wa=waTo(r.phone,'السلام عليكم — بيانات الدخول لبرنامج حسابات المدارس الأهلية:\nالبريد: '+em+'\nكلمة السر: '+pw+'\n\nمن نافذة التفعيل: «تفعيل أونلاين» ← «لدي حساب — تسجيل الدخول».');
+      if(wa && confirm('✅ تم حفظ كلمة السر: '+pw+'\n\nإرسالها للزبون على واتساب الآن؟')) window.open(wa,'_blank');
+      else if(!wa) alert('✅ تم حفظ كلمة السر: '+pw+'\n(لا يوجد رقم واتساب صحيح لإرسالها)');
+    }).catch(function(e){ alert('❌ تعذر الحفظ: '+e.message); });
+  };
+  window.hsPaid=function(k,v){ R(k).update({paidAmount:String(v||'').trim()}); };
+  window.hsPhone=function(k,v){ R(k).update({phone:normIraqPhone(v)}); };
+  window.hsCopy=function(t,el){ try{ navigator.clipboard.writeText(t).then(function(){ var o=el.textContent; el.textContent='✅ نُسخ'; setTimeout(function(){ el.textContent=o; },1200); }); }catch(e){ prompt('انسخ:',t); } };
+
+  /* ---------- العرض ---------- */
+  function planOpts(sel){ return ['daily','monthly','yearly','permanent'].map(function(p){ return '<option value="'+p+'"'+(p===sel?' selected':'')+'>'+PL[p].l+'</option>'; }).join(''); }
+  function row(r,i){
+    var k=r.key, jk=J(k), ph=normIraqPhone(r.phone||''), wa=waTo(ph,'السلام عليكم، بخصوص تفعيل برنامج حسابات المدارس الأهلية'+(r.schoolName?' — '+r.schoolName:''));
+    var isA=r.status==='approved'&&!stopped(r), isT=r.status==='device_transfer_pending', cur=PL[r.plan]?r.plan:'monthly';
+    var d=r.lastSeenDevice||{};
+    var school='<div class="at-school">'+E(r.schoolName||'—')+'</div><div class="at-sub"><span class="at-num">#'+(i+1)+'</span> <span class="badge-status s-'+stClass(r)+'">'+E(stLabel(r))+'</span>'+(r.source==='manual'?'<span class="jd-tag leg">تفعيل يدوي</span>':r.legacy?'<span class="jd-tag leg">مفعّل سابقًا</span>':'<span class="jd-tag onl">أونلاين</span>')+'</div>'
+      +'<div class="at-sub">📅 التسجيل: '+E(fmtDate(toTs(r.registeredAt)||toTs(r.legacyRegisteredAt)))+(r.approvedAt?' · التفعيل: '+E(fmtDate(toTs(r.approvedAt))):'')+'</div>';
+    var prin='<div class="at-strong">'+E(r.principalName||r.name||'—')+'</div>';
+    var em='<span class="code at-ltr">'+E(r.email)+'</span>'
+      +'<div class="at-sub">'+(r.pwHash?'🔒 كلمة السر: مُعيّنة'+(r.pwSetByAdmin?' (من الإدارة)':''):'<span style="color:var(--warnB);font-weight:800">⚠️ بلا كلمة سر</span>')+'</div>'
+      +'<button class="btn ghost small" style="margin-top:4px" onclick="hsSetPw('+jk+')">🔑 تعيين كلمة سر</button>';
+    var phone=(wa?'<a href="'+E(wa)+'" target="_blank" rel="noopener" class="btn whatsapp small">💬 '+E(ph)+'</a>':'<div class="at-warn">⚠️ لا يوجد هاتف</div>')
+      +'<input type="tel" value="'+E(ph||r.phone||'')+'" placeholder="07xxxxxxxxx" class="inline at-ltr at-in" maxlength="11" onchange="hsPhone('+jk+',this.value)">';
+    var dev='<div class="jd-dev">'+E(fmtDev(r.deviceCode))+'</div><div class="at-sub">'+E([d.type,d.os,d.browser].filter(Boolean).join(' · '))+'</div>'
+      +(isT?'<div class="at-sub" style="color:var(--warnB);font-weight:900">'+(r.loginRequest?(nk(r.pendingDeviceCode)===nk(r.deviceCode)?'🔐 طلب تسجيل دخول على الجهاز نفسه':'🔐 طلب تسجيل دخول من جهاز آخر: '):'⬅ الجهاز الجديد: ')+(nk(r.pendingDeviceCode)!==nk(r.deviceCode)?'<span class="jd-dev">'+E(fmtDev(r.pendingDeviceCode))+'</span>':'')+'</div>'+(r.pendingPwHash?'<div class="at-sub" style="color:var(--warnB)">🔑 كتب كلمة سر جديدة لحسابه — تُعتمد عند الموافقة</div>':''):'')
+      +(r.lastSeenAt?'<div class="at-sub">آخر ظهور: '+E(fmtDate(toTs(r.lastSeenAt)))+'</div>':'');
+    var plan;
+    if(isA){
+      var ex='';
+      if(r.plan!=='permanent'&&r.expiresAt){ var dd=Math.ceil((toTs(r.expiresAt)-Date.now())/86400000); ex='<div class="at-sub '+(dd<0?'at-bad':dd<=7?'at-warn':'')+'">ينتهي: '+E(fmtDate(toTs(r.expiresAt)))+' ('+(dd<0?'منتهي':'باقي '+dd+' يوم')+')</div>'; }
+      plan='<span class="badge-plan">'+E(plab(r.plan))+'</span>'+ex+(r.licKey?'<div><span class="jd-key" title="مفتاح هذا الجهاز — اضغط للنسخ" onclick="hsCopy('+J(fmtKey(r.licKey))+',this)">🔑 '+E(fmtKey(r.licKey))+'</span></div>':'');
+    }else plan='';
+    plan+='<div class="at-plan"><select class="inline" id="hspl-'+E(k)+'">'+planOpts(isA?cur:'permanent')+'</select><input type="text" id="hspa-'+E(k)+'" value="'+E(r.paidAmount||'')+'" placeholder="المبلغ" class="inline at-ltr at-amt" onchange="hsPaid('+jk+',this.value)"></div>';
+    var act='<div class="actions at-actions">'
+      +(isT?'<button class="btn success small" onclick="hsTransferOk('+jk+')">✔ '+(r.loginRequest?'موافقة الدخول':'موافقة النقل')+'</button><button class="btn danger small" onclick="hsTransferNo('+jk+')">✖ رفض</button>'
+        :isA?'<button class="btn warn small" onclick="hsChange(this,'+jk+')">⏱ تغيير المدة</button>'
+        :'<button class="btn success small" onclick="hsApprove(this,'+jk+')">✔ فعّل</button>'+(r.status==='pending'?'<button class="btn ghost small" onclick="hsReject('+jk+')">رفض</button>':''))
+      +(!stopped(r)&&(isA||isT)?'<button class="btn warn small" onclick="hsStop('+jk+')">⏹ إيقاف</button>':'')
+      +'<button class="btn danger small" onclick="hsDel('+jk+')">🗑 حذف</button></div>';
+    return '<tr class="'+stClass(r)+'">'
+      +'<td data-label="اسم المدرسة" class="at-head"><div class="at-v">'+school+'</div></td>'
+      +'<td data-label="اسم المدير"><div class="at-v">'+prin+'</div></td>'
+      +'<td data-label="الإيميل"><div class="at-v">'+em+'</div></td>'
+      +'<td data-label="رقم الموبايل"><div class="at-v">'+phone+'</div></td>'
+      +'<td data-label="رمز الجهاز"><div class="at-v">'+dev+'</div></td>'
+      +'<td data-label="الاشتراك"><div class="at-v">'+plan+'</div></td>'
+      +'<td data-label="الإجراءات" class="at-act"><div class="at-v">'+act+'</div></td></tr>';
+  }
+  function table(L,title){
+    if(!L.length) return '<div class="card"><p class="muted">لا توجد سجلات.</p></div>';
+    return '<div class="card"><div class="toolbar"><h3 class="card-title">'+E(title)+' <span class="count">'+L.length+'</span></h3><div class="grow"></div><button class="btn ghost small" onclick="hsCSV()">⬇ CSV</button></div>'
+      +'<div class="ac-list">'+L.map(strip).join('')+'</div></div>';
+  }
+  function strip(r,i){ var k=kind(r); return acStrip({app:'h',key:r.key,n:i+1,title:r.schoolName||r.principalName||r.name||r.email,phone:normIraqPhone(r.phone||'')||r.phone||'',c:k.c,k:k.k,s:k.s,x:q?[r.principalName||r.name,r.email].filter(Boolean).join(' · '):''}); }
+  function kind(r){
+    if(stopped(r)) return {c:'bad',k:'موقوف',s:''}; if(r.status==='rejected') return {c:'bad',k:'مرفوض',s:'غير مفعّل'};
+    if(r.status==='device_transfer_pending') return {c:'move',k:r.loginRequest?'طلب دخول':'نقل جهاز',s:PL[r.plan]?plab(r.plan):''};
+    if(r.status==='approved'){ if(expired(r)) return {c:'bad',k:'منتهي',s:plab(r.plan)}; var e=r.plan==='permanent'?0:toTs(r.expiresAt); return {c:r.plan==='permanent'?'perm':'timed',k:PL[r.plan]?plab(r.plan):'مفعّل',s:e?'باقي '+Math.ceil((e-Date.now())/86400000)+' يوم':'مفعّل'}; }
+    return {c:'wait',k:'غير مفعّل',s:r.status==='pending'?'📞 بانتظار الموافقة':''};
+  }
+  AC_SRC.h=function(key){ if(!acc[key]) return null; var r=list().filter(function(x){ return x.key===key; })[0], k=kind(r); return {t:r.schoolName||r.principalName||r.name||r.email, s:k.k+(k.s?' · '+k.s:''), h:tableFull([r])}; };
+  function tableFull(L){
+    return '<div class="card"><div class="acct-wrap"><table class="acct-tbl"><thead><tr><th>اسم المدرسة</th><th>اسم المدير</th><th>الإيميل</th><th>رقم الموبايل</th><th>رمز الجهاز</th><th>الاشتراك</th><th>الإجراءات</th></tr></thead><tbody>'
+      +L.map(row).join('')+'</tbody></table></div></div>';
+  }
+  function match(r){
+    if(!q) return true;
+    var t=normAr(q), dq=t.replace(/[^0-9]/g,'');
+    var hay=normAr([r.schoolName,r.principalName,r.name,r.email,r.phone,fmtDev(r.deviceCode),r.deviceCode,r.pendingDeviceCode].join(' '));
+    if(hay.indexOf(t)>=0) return true;
+    if(dq.length>=4 && digits(r.phone).indexOf(dq.replace(/^964/,'0'))>=0) return true;
+    return false;
+  }
+  function digits(p){ return String(p||'').replace(/\D/g,''); }
+  function renderKeygen(){
+    return '<div class="card"><h3 class="card-title">🔑 توليد مفتاح الحسابات (أوفلاين)</h3>'
+      +'<p class="muted">أدخل رمز الجهاز الظاهر في برنامج الحسابات (12 حرفًا) واختر المدة. المفتاح يعمل بدون إنترنت على هذا الجهاز فقط.</p>'
+      +'<label>رمز الجهاز<input type="text" id="hsKgDev" dir="ltr" placeholder="XXXX-XXXX-XXXX" maxlength="20" style="text-align:center;letter-spacing:3px;font-family:monospace;font-size:16px"></label>'
+      +'<label id="hsKgPlanBox">المدة<select id="hsKgPlan">'+planOpts('permanent')+'</select></label>'
+      +'<div style="margin-top:14px"><button class="btn primary" onclick="hsGen()">🔓 توليد المفتاح</button></div><div id="hsKgOut"></div></div>';
+  }
+  window.hsGen=function(){
+    var dev=nk($('hsKgDev').value), plan=$('hsKgPlan').value;
+    if(dev.length!==12){ alert('رمز الجهاز يجب أن يكون 12 حرفًا (مثل ABCD-EFGH-JKLM)'); return; }
+    var exp=expFor(plan), k=fmtKey(keyFor(dev,plan,exp));
+    $('hsKgOut').innerHTML='<p style="margin-top:14px;font-weight:800">المفتاح ('+E(plab(plan))+(exp?' — ينتهي '+E(fmtDate(exp)):'')+'):</p><div class="keybox" id="hsKeyOut" dir="ltr">'+E(k)+'</div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" onclick="hsCopy('+J(k)+',this)">📋 نسخ</button>'
+      +'<a class="btn whatsapp" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent('مفتاح تفعيل برنامج حسابات المدارس الأهلية ('+plab(plan)+'):\n'+k+'\n\nرمز الجهاز: '+fmtDev(dev))+'">📱 مشاركة واتساب</a></div>';
+  };
+  window.hsCSV=function(){
+    var rows=[['#','email','schoolName','principalName','phone','deviceCode','status','source','plan','expiresAt','registeredAt','approvedAt','paidAmount','licKey']];
+    list().forEach(function(r,i){ rows.push([i+1,r.email,r.schoolName||'',r.principalName||'',normIraqPhone(r.phone||''),fmtDev(r.deviceCode),stLabel(r),r.source==='manual'?'تفعيل يدوي':r.legacy?'مفعّل سابقًا':'أونلاين',plab(r.plan),r.expiresAt?fmtDate(toTs(r.expiresAt)):'',fmtDate(toTs(r.registeredAt)),fmtDate(toTs(r.approvedAt)),r.paidAmount||'',fmtKey(r.licKey||'')]); });
+    var csv=rows.map(function(r){ return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(','); }).join('\n');
+    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'})); a.download='hisabat-accounts-'+new Date().toISOString().slice(0,10)+'.csv'; a.click();
+  };
+  function render(){
+    var box=$('hsBody'); if(!box) return; if(AC&&AC.app==='h') setTimeout(acRefresh,0);
+    var keep={}; box.querySelectorAll('select[id]').forEach(function(s){ keep[s.id]=s.value; });
+    var all=list().sort(function(a,b){ return (toTs(b.requestedAt)||toTs(b.registeredAt)||toTs(b.legacyRegisteredAt))-(toTs(a.requestedAt)||toTs(a.registeredAt)||toTs(a.legacyRegisteredAt)); });
+    var pen=all.filter(function(r){ return r.status==='pending'&&!stopped(r); }),
+        tra=all.filter(function(r){ return r.status==='device_transfer_pending'&&!stopped(r); }),
+        app=all.filter(function(r){ return r.status==='approved'&&!stopped(r)&&!r.legacy; }),
+        leg=all.filter(function(r){ return r.legacy&&r.status==='approved'&&!stopped(r); }),
+        stp=all.filter(function(r){ return stopped(r)||r.status==='rejected'; });
+    /* ملخص التفعيل حسب المدة: الحسابات المفعّلة الآن (أونلاين + الموثّقون) دون الموقوفة */
+    var actv=all.filter(function(r){ return r.status==='approved'&&!stopped(r); }),
+        perm=actv.filter(function(r){ return r.plan==='permanent'; }),
+        tmd=actv.filter(function(r){ return r.plan!=='permanent'&&!expired(r); }),
+        exd=actv.filter(function(r){ return expired(r); });
+    var C={all:all.length,pending:pen.length,transfers:tra.length,approved:app.length,legacy:leg.length,stopped:stp.length};
+    Object.keys(C).forEach(function(k){ var b=$('hsB-'+k); if(b) b.textContent=C[k]; });
+    $('hsStats').innerHTML='<div class="stat info"><div class="ic">🗓️</div><div class="num">'+all.length+'</div><div class="lbl">إجمالي مشتركي الحسابات</div></div>'
+      +'<div class="stat warn"><div class="ic">📞</div><div class="num">'+pen.length+'</div><div class="lbl">بانتظار الموافقة</div></div>'
+      +'<div class="stat tr"><div class="ic">🔄</div><div class="num">'+tra.length+'</div><div class="lbl">طلبات دخول/نقل</div></div>'
+      +'<div class="stat ok"><div class="ic">✅</div><div class="num">'+app.length+'</div><div class="lbl">مفعّلة أونلاين</div></div>'
+      +'<div class="stat vio"><div class="ic">🛡️</div><div class="num">'+leg.length+'</div><div class="lbl">مفعّلون سابقًا (موثّقون)</div></div>'
+      +'<div class="stat ok"><div class="ic">♾️</div><div class="num">'+perm.length+'</div><div class="lbl">مفعّل دائم</div></div>'
+      +'<div class="stat info"><div class="ic">⏱️</div><div class="num">'+tmd.length+'</div><div class="lbl">مفعّل مؤقت'+(tmd.length?' <small style="display:block;font-size:11px;opacity:.85">'+['daily','monthly','yearly'].map(function(p){ var n=tmd.filter(function(r){ return r.plan===p; }).length; return n?plab(p)+' '+n:''; }).filter(Boolean).join(' · ')+'</small>':'')+'</div></div>'
+      +'<div class="stat warn"><div class="ic">⌛</div><div class="num">'+exd.length+'</div><div class="lbl">مؤقت منتهي</div></div>';
+    var html;
+    if(tab==='keygen'){ if(!$('hsKgDev')) box.innerHTML=renderKeygen(); return; }
+    var src={all:all,pending:pen,transfers:tra,approved:app,legacy:leg,stopped:stp}[tab]||all;
+    var titles={all:'كل مشتركي الحسابات',pending:'طلبات التفعيل',transfers:'طلبات تسجيل الدخول ونقل الأجهزة',approved:'المفعّلة أونلاين',legacy:'المفعّلون سابقًا — وثّقوا اشتراكهم',stopped:'الموقوفة والمرفوضة'};
+    var L=src.filter(match);
+    html=(q?'<p class="srch-why">نتائج البحث عن «<b>'+E(q)+'</b>»: '+L.length+'</p>':'')+table(L,titles[tab]||'');
+    box.innerHTML=html;
+    box.querySelectorAll('select[id]').forEach(function(s){ if(keep[s.id]!==undefined) s.value=keep[s.id]; });
+  }
+  function tabs(t){ tab=t; document.querySelectorAll('#hsTabs button').forEach(function(b){ b.classList.toggle('active',b.dataset.hs===t); }); if(t!=='keygen'||!$('hsKgDev')) $('hsBody').innerHTML=''; render(); }
+
+  /* ---------- البناء والتبديل بين التطبيقين ---------- */
+  function build(){
+    var dash=$('dashPage'); if(!dash||$('hsWrap')) return;
+    var sw=$('appSwitch'); if(!sw) return;
+    var btn=document.createElement('button'); btn.type='button'; btn.dataset.app='hisabat'; btn.textContent='💵 الحسابات';
+    sw.appendChild(btn);
+    /* يعمل بعد معالج قسم الجدول الأصلي الذي يضبط الزر الفعّال ويُخفي قسمه */
+    sw.addEventListener('click',function(e){ var b=e.target.closest('button[data-app]'); if(b) setApp(b.dataset.app); });
+    var w=document.createElement('div'); w.id='hsWrap';
+    w.innerHTML='<nav class="tabs jd-tabs" id="hsTabs">'
+      +'<button data-hs="all" class="active">📋 الكل <span class="badge info" id="hsB-all">0</span></button>'
+      +'<button data-hs="pending">📞 بانتظار الموافقة <span class="badge warn" id="hsB-pending">0</span></button>'
+      +'<button data-hs="transfers">🔐 دخول ونقل جهاز <span class="badge warn" id="hsB-transfers">0</span></button>'
+      +'<button data-hs="approved">✅ المفعّلة <span class="badge ok" id="hsB-approved">0</span></button>'
+      +'<button data-hs="legacy">🛡️ المفعّلون سابقًا <span class="badge vio" id="hsB-legacy">0</span></button>'
+      +'<button data-hs="stopped">⛔ الموقوفة <span class="badge" id="hsB-stopped">0</span></button>'
+      +'<button data-hs="keygen">🔑 توليد مفتاح</button></nav>'
+      +'<div class="srch"><span class="srch-ic">🔎</span><input type="search" id="hsSearch" autocomplete="off" placeholder="بحث: اسم المدرسة، الهاتف، البريد، رمز الجهاز…"></div>'
+      +'<main><div class="stats" id="hsStats"></div><div id="hsBody"></div></main>';
+    dash.appendChild(w);
+    $('hsTabs').addEventListener('click',function(e){ var b=e.target.closest('button[data-hs]'); if(b) tabs(b.dataset.hs); });
+    var t=0; $('hsSearch').addEventListener('input',function(){ clearTimeout(t); var v=this.value; t=setTimeout(function(){ q=v.trim(); render(); },150); });
+    var saved=''; try{ saved=localStorage.getItem(LS_APP)||''; }catch(e){}
+    if(saved==='1') btn.click();
+  }
+  function setApp(a){
+    var on=a==='hisabat';
+    document.body.classList.toggle('hs-mode',on);
+    try{ if(on) localStorage.setItem(LS_APP,'1'); else localStorage.removeItem(LS_APP); }catch(e){}
+    if(on) start();
+  }
+  function start(){
+    if(started||!db) return; started=true;
+    $('hsBody').innerHTML='<div class="card"><p class="muted">جارٍ تحميل مشتركي الحسابات…</p></div>';
+    db.ref(JP).on('value',function(s){ acc=s.val()||{}; render(); },function(e){
+      $('hsBody').innerHTML='<div class="card"><p class="muted" style="color:var(--badB);font-weight:800">❌ تعذّر قراءة مشتركي الحسابات: '+E(e.message)+'<br>تأكد من إضافة قواعد «hisabat» في Firebase ← Realtime Database ← Rules.</p></div>';
+    });
+  }
+  /* زر الإعدادات ⚙️ في الشريط العلوي يخص قسم الإدارة */
+  document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('header .hbtn.set')) setApp('daragat'); },true);
+  /* ننتظر دخول الأدمن وتهيئة Firebase من قسم الإدارة دون تعديل كوده */
+  var tries=0, iv=setInterval(function(){
+    tries++;
+    var ok=false; try{ ok=!!(db && $('appSwitch') && $('dashPage') && $('dashPage').style.display!=='none'); }catch(e){}
+    if(ok){ clearInterval(iv); build(); }
+    else if(tries>600) clearInterval(iv);
+  },300);
+})();
+</script>
 </body>
 </html>
