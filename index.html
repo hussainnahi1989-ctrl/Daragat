@@ -19237,7 +19237,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "1.99.255";
+  const APP_VERSION = "2.1";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -19315,7 +19315,9 @@ if(document.readyState==='loading'){
       const accepted = localStorage.getItem(LS_ACCEPTED);
       const snoozeUntil = parseInt(localStorage.getItem(LS_SNOOZE)||"0",10);
       if(Date.now() < snoozeUntil) return;
-      if(remote !== APP_VERSION && remote !== accepted) showIcon();
+      const P = v => String(v||"").split(".").map(Number), R = P(remote), M = P(APP_VERSION);
+      let newer = 0; for(let i=0;i<Math.max(R.length,M.length)&&!newer;i++) newer = (R[i]||0)-(M[i]||0);   /* 1.99.256: الأحدث فقط */
+      if(newer>0 && remote !== accepted) showIcon();
       else hideIcon();
     }catch(e){}
   }
@@ -25038,7 +25040,7 @@ function showUpdateBar(){
   document.body.appendChild(b);
 }
 if('serviceWorker' in navigator){
-  navigator.serviceWorker.addEventListener('message',function(e){ if(e.data&&e.data.type==='nb-update-ready') showUpdateBar(); });
+  navigator.serviceWorker.addEventListener('message',function(e){ if(e.data&&e.data.type==='nb-update-ready'){ if(typeof window.nbCheckUpdateNow==='function') window.nbCheckUpdateNow(); } });   /* 1.99.256: لا يظهر الشريط إلا إذا كان رقم الإصدار على الموقع أحدث من المفتوح */
   var ask=function(){ try{ if(navigator.onLine!==false && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage({type:'nb-check-update'}); }catch(e){} };
   window.addEventListener('online',ask);
   var lastAsk=Date.now();
@@ -50261,7 +50263,7 @@ addNav(); window.addEventListener('load',function(){ setTimeout(addNav,300); });
     var b=document.createElement('div'); b.id='nbUpdBar';
     b.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:2147482950;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px);box-sizing:border-box;background:linear-gradient(135deg,#1b5e20,#2e7d32);color:#fff;padding:10px 14px;border-radius:24px;box-shadow:0 8px 22px rgba(0,0,0,.35);font:800 13.5px Tahoma,Arial,sans-serif;direction:rtl';
     b.innerHTML='<span>✨ نسخة جديدة من البرنامج ('+String(v).replace(/[^\d.]/g,'')+') جاهزة</span><button type="button" data-u style="border:0;border-radius:16px;padding:7px 14px;background:#fff;color:#1b5e20;font:900 13px Tahoma,Arial,sans-serif;cursor:pointer">تحديث الآن</button><button type="button" data-l style="border:1px solid rgba(255,255,255,.5);border-radius:16px;padding:6px 10px;background:transparent;color:#fff;font:800 12px Tahoma,Arial,sans-serif;cursor:pointer">لاحقاً</button>';
-    if(notes&&notes.length) b.title=notes.slice(0,3).join('\n');
+    if(notes&&notes.length) b.title=[].concat(notes).slice(0,3).join('\n');   /* 2.1: نص أو قائمة */
     b.querySelector('[data-u]').onclick=function(){ update(v,this); };
     b.querySelector('[data-l]').onclick=function(){ try{ localStorage.setItem(SN,JSON.stringify({v:v,until:Date.now()+2*3600000})); }catch(e){} b.remove(); };
     if(TEACHER||fz){ try{ b.querySelector('[data-l]').remove(); }catch(e){} if(fz&&!TEACHER){ try{ b.firstChild.textContent='⚠️ تحديث إجباري ('+String(v).replace(/[^\d.]/g,'')+') — يُحدَّث البرنامج تلقائياً'; }catch(e){} } autoUpd(v,b,fz&&!TEACHER?15:5); }
@@ -52411,6 +52413,11 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['2.1','26 كانون الأول 2026',[
+  ['🔠','بطاقة النتائج: درجات أكبر','الدرجات داخل الخانات أكبر وأوضح، من دون تغيير تخطيط البطاقة أو طباعتها.','إصدار النتائج'],
+  ['➕','بطاقة النتائج: صف المجموع','تُجمع درجة نصف السنة ودرجة آخر السنة (الدرجة النهائية) فقط، ولا يُكتب مجموع لعمود فيه درجة رسوب أو إكمال.','إصدار النتائج'],
+  ['🔄','إشعار التحديث','لا يظهر «نسخة جديدة جاهزة» إلا إذا كان رقم الإصدار أحدث من الموجود على جهازك.','التحديث']
+ ]],
  ['1.99.255','26 كانون الأول 2026',[
   ['🔢','السجل الوسطي: تسلسل العلمي والأدبي معاً','عند تشغيل «تسلسل واحد» تكمل شعب الأدبي بعد آخر رقم في شعب العلمي، في الرابع والخامس والسادس الإعدادي، وفي الفهرست أيضاً.','السجل الوسطي'],
   ['📝','سجل استلام الأسئلة','تظهر مواد الصف المختار الحالية بلا التربية الرياضية، وتتحدّث إذا غيّرت مواد الصف. ما كتبته في السجل يبقى.','سجلات المدرسة'],
@@ -69398,6 +69405,60 @@ var oU=window.gbUpdate; if(typeof oU==='function') window.gbUpdate=function(id){
 var oE=window.nbEl56Update; if(typeof oE==='function') window.nbEl56Update=function(inp){ var tr=inp&&inp.closest&&inp.closest('tr[data-student]'), t=this, a=arguments; if(tr&&isLk(tr.getAttribute('data-student'))) return; return window.nbTryView('gb',function(){ return oE.apply(t,a); }); };
 ['updateGradebookSummary'].forEach(function(n){ var o=window[n]; if(typeof o==='function') window[n]=function(){ var t=this, a=arguments; return window.nbTryView('gb',function(){ return o.apply(t,a); }); }; });
 try{ renderGradebookTable=window.renderGradebookTable; gbUpdate=window.gbUpdate; updateGradebookSummary=window.updateGradebookSummary; gbSetTerm1BestTwo=window.gbSetTerm1BestTwo; }catch(e){}
+})();
+</script>
+<script>
+/* ===== 1.99.256: بطاقات النتائج — درجات بحجم الخانة، وصف «المجموع» لنصف السنة وآخر السنة فقط =====
+   لا يتغير عرض عمود ولا ارتفاع صف ولا مكان أي عنصر في البطاقة، ولا أي درجة محفوظة. */
+(function(){
+'use strict';
+if(window.__nb256||/[?&]app=teacher/.test(location.search)) return; window.__nb256=1;
+function norm(t){ return String(t||'').replace(/\s+/g,' ').trim(); }
+function num(t){ t=String(t||'').replace(/[٠-٩]/g,function(d){ return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/[٫,]/g,'.').trim(); return /^\d+(\.\d+)?$/.test(t)?Number(t):NaN; }
+var B='.card.card.card.card ', X=':not(.nb193-dec):not(.nb200-ex)';
+function R(t,a,b,c){ return B+t+' .grade-box.nbg2'+X+'{font-size:'+a+'pt!important}'+B+t+' .grade-box.nbg3'+X+'{font-size:'+b+'pt!important}'+B+t+' .grade-box.nbg4'+X+'{font-size:'+c+'pt!important}'; }
+var NAR=':is(.theme-sidebar,.theme-kd-meadow,.theme-kd-sky,.theme-kd-crayon,.theme-kd-honor) ';
+function RN(t,a,b,c){ return R(t,a,b,c).split(B).join(B.trim()+NAR); }
+var CSS=R('table.grades2 td.cell',11.8,10.6,8)+RN('table.grades2 td.cell',9.6,8.4,6.4)+
+    R('table.grades-sec td.cell',13.5,12,9.5)+RN('table.grades-sec td.cell',12,10,7.6)+
+    R('table.nb-m14t td.cell',12,10,7.8)+RN('table.nb-m14t td.cell',10,8,6.2)+
+    B+':is(table.grades2,table.grades-sec,table.nb-m14t) td.cell .grade-box:is(.nbg2,.nbg3,.nbg4)'+X+'{line-height:1!important;white-space:nowrap!important}';
+/* ارتفاع السطر يبقى كما كان بالخط الصغير على هذا الجهاز، فلا يتغير ارتفاع أي صف */
+var LAST=0, TXT='';
+function lines(){
+  var n=Date.now(); if(TXT&&n-LAST<3000) return; LAST=n; var out=CSS;
+  try{ var c=document.querySelector('#pages .card td.cell .grade-box'), ff=c?getComputedStyle(c).fontFamily:'Tahoma,"Segoe UI",Arial,sans-serif', d=document.createElement('div'); d.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden;line-height:normal;font-weight:800;padding:0;border:0'; d.style.fontFamily=ff; d.textContent='١٠٠'; document.body.appendChild(d);
+    [['table.grades-sec','8.4pt'],['table.nb-m14t','3.1mm']].forEach(function(x){ d.style.fontSize=x[1]; var h=d.getBoundingClientRect().height; if(h>4&&h<40) out+=B+x[0]+' td.cell .grade-box:is(.nbg2,.nbg3,.nbg4)'+X+'{line-height:'+h.toFixed(2)+'px!important}'; }); d.remove(); }catch(e){}
+  if(out===TXT) return; var main=document.getElementById('mainStyles'), st=document.getElementById('nb256Css');
+  if(main) main.textContent=(TXT&&main.textContent.indexOf('/*nb256*/'+TXT)>=0)?main.textContent.replace('/*nb256*/'+TXT,function(){ return '/*nb256*/'+out; }):main.textContent+'\n/*nb256*/'+out;
+  if(!st){ st=document.createElement('style'); st.id='nb256Css'; document.head.appendChild(st); } st.textContent=out; TXT=out;
+}
+lines();
+function size(card){
+  if(!card||!card.querySelectorAll) return;
+  [].forEach.call(card.querySelectorAll('td.cell .grade-box'),function(b){
+    var t=norm(b.textContent), n=isNaN(num(t))?0:t.length, k=!n?'':n<=2?'nbg2':n===3?'nbg3':'nbg4';
+    ['nbg2','nbg3','nbg4'].forEach(function(c){ if(b.classList.contains(c)!==(c===k)) b.classList.toggle(c,c===k); });
+  });
+}
+window.nbCardDigits=size;
+/* المجموع: نصف السنة وآخر السنة (الدرجة النهائية) فقط — ولا يُكتب لعمود فيه درجة رسوب أو إكمال */
+function keepOf(card,n){ if(card.classList.contains('nb-m14')) return [4,9]; if(card.classList.contains('upper')) return card.querySelector('table.nb177u')?[5,11]:[3,9]; if(card.classList.contains('secondary')) return null; return [0,2]; }
+function totals(card,grade){
+  var trs=[].filter.call(card.querySelectorAll('table tbody tr'),function(tr){ return tr.querySelector('td.subject')&&tr.querySelector('.grade-box'); });
+  var tot=trs.filter(function(tr){ return norm(tr.querySelector('td.subject').textContent)==='المجموع'; })[0]; if(!tot) return;
+  var tb=tot.querySelectorAll('.grade-box'), K=keepOf(card,tb.length), pm=50; if(!K) return; try{ pm=resultPassMark(grade); }catch(e){}
+  var rows=trs.filter(function(tr){ return tr!==tot&&norm(tr.querySelector('td.subject').textContent); }).map(function(tr){ return tr.querySelectorAll('.grade-box'); }), low=!card.classList.contains('upper')&&!card.classList.contains('nb-m14');
+  [].forEach.call(tb,function(b,i){ var c=low&&i%2?i-1:i;   /* الأول–الرابع: خانة «كتابةً» تتبع الرقم */
+    var ok=K.indexOf(c)>=0&&!rows.some(function(r){ var v=num(r[c]&&r[c].textContent); return !isNaN(v)&&v<pm; });
+    if(!ok&&norm(b.textContent)) b.textContent=''; });
+}
+if(typeof window.fillResultCardFromGradebook==='function'){
+  var oF=window.fillResultCardFromGradebook;
+  window.fillResultCardFromGradebook=function(card,grade){ var r=oF.apply(this,arguments); try{ lines(); totals(card,grade); size(card); }catch(e){ try{ console.warn('nb256',e); }catch(_){} } return r; };
+  try{ fillResultCardFromGradebook=window.fillResultCardFromGradebook; }catch(e){}
+}
+document.addEventListener('input',function(e){ var c=e.target&&e.target.closest&&e.target.closest('.card'); if(c) setTimeout(function(){ try{ size(c); }catch(x){} },0); });
 })();
 </script>
 </body>

@@ -11,6 +11,9 @@ function verOf(res){
   if(!res) return "";
   return res.headers.get("etag") || res.headers.get("last-modified") || res.headers.get("content-length") || "";
 }
+/* 1.99.256: رقم الإصدار داخل index.html هو الحكم: خوادم النشر قد ترسل بصمة مختلفة للنسخة نفسها، أو نسخة أقدم لدقائق */
+async function appVer(res){ if(!res) return ""; try{ const m = /const APP_VERSION = "([\d.]+)"/.exec(await res.clone().text()); return m ? m[1] : ""; }catch(e){ return ""; } }
+function cmpVer(a, b){ a = String(a).split(".").map(Number); b = String(b).split(".").map(Number); for(let i = 0; i < Math.max(a.length, b.length); i++){ const d = (a[i] || 0) - (b[i] || 0); if(d) return d; } return 0; }
 async function getMeta(key){ const c = await caches.open(META); const r = await c.match("/__meta/" + key); return r ? r.text() : ""; }
 async function setMeta(key, val){ const c = await caches.open(META); await c.put("/__meta/" + key, new Response(String(val || ""))); }
 
@@ -24,7 +27,7 @@ self.addEventListener("install", e => {
       for(const req of await oc.keys()){ if(!(await c.match(req))){ const r = await oc.match(req); if(r) await c.put(req, r); } }
     }
     await Promise.all(CORE.map(async u => {
-      try{ const r = await fetch(new Request(u, {cache: "reload"})); if(r && r.ok){ await c.put(u, r.clone()); if(u === "./index.html") await setMeta("index", verOf(r)); } }catch(err){}
+      try{ const r = await fetch(new Request(u, {cache: "reload"})); if(r && r.ok){ if(u === "./" || u === "./index.html"){ const nv = await appVer(r), cv = await appVer(await c.match(u)); if(cv && (!nv || cmpVer(nv, cv) < 0)) return; } await c.put(u, r.clone()); if(u === "./index.html") await setMeta("index", verOf(r)); } }catch(err){}
     }));
   })());
   self.skipWaiting();
@@ -49,6 +52,8 @@ async function checkForUpdate(){
       const full = await fetch(new Request("./index.html", {cache: "no-store"}));
       if(!full || !full.ok) return false;
       const c = await caches.open(CACHE);
+      const nv = await appVer(full), cv = await appVer(await c.match("./index.html"));
+      if(cv && (!nv || cmpVer(nv, cv) < 0)) return false;       // نسخة أقدم أو صفحة غير البرنامج: لا تُحفظ
       await c.put("./index.html", full.clone());
       await c.put("./", full.clone());
       await setMeta("index", verOf(full) || now);
@@ -56,7 +61,7 @@ async function checkForUpdate(){
       await Promise.all(["./manifest.json", "./icon-192.png", "./icon-512.png"].map(async u => {
         try{ const r = await fetch(new Request(u, {cache: "no-store"})); if(r && r.ok) await c.put(u, r); }catch(err){}
       }));
-      if(saved){ // كان عند الجهاز نسخة سابقة → أخبر الصفحة أن التحديث جاهز
+      if(saved && !(cv && nv && cmpVer(nv, cv) === 0)){ // كان عند الجهاز نسخة سابقة → أخبر الصفحة أن التحديث جاهز
         const list = await self.clients.matchAll({type: "window"});
         list.forEach(cl => cl.postMessage({type: "nb-update-ready"}));
       }
