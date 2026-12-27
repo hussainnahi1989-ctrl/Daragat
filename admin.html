@@ -345,6 +345,7 @@ table.acct-tbl th:nth-child(7){min-width:190px}
     <span class="cfg" id="fbStatus">جاري الاتصال…</span>
     <button class="hbtn pass" onclick="openChangePass()">🔒 تغيير كلمة السر</button>
     <button class="hbtn" onclick="setGoogleClientId()" title="إعداد الدخول بحساب Google"><b style="color:#fff;background:linear-gradient(135deg,#4285f4,#34a853);border-radius:5px;padding:0 4px">G</b> إعداد Google</button>
+    <button class="hbtn" id="secBtn" onclick="secOpen()">🛡️ الحماية</button>
     <button class="hbtn set" onclick="switchTab('settings')">⚙️</button>
     <button class="hbtn" id="themeBtn" onclick="toggleAdminTheme()">🌙</button>
     <button class="hbtn logout" onclick="logout()">🚪 خروج</button>
@@ -553,7 +554,9 @@ function doLogin(){
   if(hash32(p)===adminHash){localStorage.setItem(LS_SES,"1");goDash();}
   else alert("كلمة السر غير صحيحة");
 }
-function logout(){localStorage.removeItem(LS_SES);location.reload();}
+function logout(){localStorage.removeItem(LS_SES);
+  if(secOn()){ const end=()=>location.reload(); secLoad().then(a=>a.signOut()).then(()=>{ localStorage.removeItem(LS_SEC); },()=>{}).then(end); setTimeout(end,4000); return; }
+  location.reload();}
 
 /* Change password modal */
 function openChangePass(){$("chOld").value="";$("chNew").value="";$("chNew2").value="";$("passModal").classList.add("show");setTimeout(()=>$("chOld").focus(),100);}
@@ -571,11 +574,24 @@ function doChangePass(){
 }
 $("passModal").addEventListener("click",e=>{if(e.target.id==="passModal")closePassModal();});
 
+/* 2.1.8-ح: دخول الإدارة بحساب Firebase محمي. بلا تسجيل دخول تعمل اللوحة كما كانت حتى تُنشر القواعد الجديدة */
+const LS_SEC="daragat_admin_fbauth"; let secUser=null, secAu=null;
+function secOn(){ try{ return localStorage.getItem(LS_SEC)==="1"; }catch(e){ return false; } }
+function secApp(){ return (firebase.apps||[]).filter(a=>a&&a.name==="nbadmin")[0]||firebase.initializeApp(cfg.firebase,"nbadmin"); }
+function secLoad(){
+  if(secAu) return Promise.resolve(secAu);
+  return new Promise((ok,no)=>{
+    const go=()=>{ try{ secAu=secApp().auth(); }catch(e){ no(e); return; } let first=true; secAu.onAuthStateChanged(u=>{ secUser=u||null; if(first){ first=false; ok(secAu); } }); };
+    if(typeof firebase==="undefined"){ no(new Error("net")); return; }
+    if(firebase.auth){ go(); return; }
+    const s=document.createElement("script"); s.src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"; s.onload=go; s.onerror=()=>{ s.remove(); no(new Error("net")); }; document.head.appendChild(s);
+  });
+}
+function secDenied(e){ if(/permission/i.test(String(e&&(e.code||e.message)||e))) setTimeout(()=>{ try{ secOpen(true); }catch(x){} },60); }
 function initFB(){
   try{
     if(typeof firebase==="undefined"){$("fbStatus").innerHTML="⚠️ لم يتصل Firebase";return false;}
-    firebase.initializeApp(cfg.firebase);
-    db=firebase.database();
+    db=secApp().database();
     $("fbStatus").textContent="● متصل";
     $("fbStatus").title=cfg.firebase.projectId;
     return true;
@@ -587,7 +603,7 @@ function listenAccounts(){
   db.ref("activation/accounts").on("value",snap=>{
     allAccounts=snap.val()||{};
     renderAll();
-  });
+  },secDenied);
   listenWaMeta();
 }
 
@@ -1287,6 +1303,10 @@ function exportCSV(){
 function goDash(){
   $("loginPage").style.display="none";
   $("dashPage").style.display="block";
+  if(secOn()){
+    let went=false; const go=()=>{ if(went) return; went=true; if(!initFB()){switchTab("settings");return;} listenAccounts(); };
+    switchTab("all"); secLoad().then(go,go); setTimeout(go,9000); return;
+  }
   if(!initFB()){switchTab("settings");return;}
   listenAccounts();
   switchTab("all");
@@ -1932,7 +1952,7 @@ body.jd-mode #jdWrap{display:block}
     if(started||!db) return; started=true;
     $('jdBody').innerHTML='<div class="card"><p class="muted">جارٍ تحميل حسابات الجدول…</p></div>';
     db.ref(JP).on('value',function(s){ acc=s.val()||{}; render(); },function(e){
-      $('jdBody').innerHTML='<div class="card"><p class="muted" style="color:var(--badB);font-weight:800">❌ تعذّر قراءة حسابات الجدول: '+E(e.message)+'<br>تأكد من إضافة قواعد «jadwal» في Firebase ← Realtime Database ← Rules.</p></div>';
+      secDenied(e); $('jdBody').innerHTML='<div class="card"><p class="muted" style="color:var(--badB);font-weight:800">❌ تعذّر قراءة حسابات الجدول: '+E(e.message)+'<br>تأكد من إضافة قواعد «jadwal» في Firebase ← Realtime Database ← Rules.</p></div>';
     });
   }
   /* زر الإعدادات ⚙️ في الشريط العلوي يخص قسم الإدارة */
@@ -2205,7 +2225,7 @@ body.hs-mode #hsWrap{display:block}
     if(started||!db) return; started=true;
     $('hsBody').innerHTML='<div class="card"><p class="muted">جارٍ تحميل مشتركي الحسابات…</p></div>';
     db.ref(JP).on('value',function(s){ acc=s.val()||{}; render(); },function(e){
-      $('hsBody').innerHTML='<div class="card"><p class="muted" style="color:var(--badB);font-weight:800">❌ تعذّر قراءة مشتركي الحسابات: '+E(e.message)+'<br>تأكد من إضافة قواعد «hisabat» في Firebase ← Realtime Database ← Rules.</p></div>';
+      secDenied(e); $('hsBody').innerHTML='<div class="card"><p class="muted" style="color:var(--badB);font-weight:800">❌ تعذّر قراءة مشتركي الحسابات: '+E(e.message)+'<br>تأكد من إضافة قواعد «hisabat» في Firebase ← Realtime Database ← Rules.</p></div>';
     });
   }
   /* زر الإعدادات ⚙️ في الشريط العلوي يخص قسم الإدارة */
@@ -2370,6 +2390,126 @@ body.mh-mode #mhWrap{display:block}
   document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('header .hbtn.set')&&$('mhWrap')) setApp('daragat'); },true);
   var n=0, iv=setInterval(function(){ n++; if($('appSwitch')&&$('hsWrap')){ clearInterval(iv); build(); } else if(n>1200) clearInterval(iv); },300);
 })();
+</script>
+<!-- ====== 🛡️ حماية قاعدة التفعيل ====== -->
+<style>
+#secPage{display:none;position:fixed;inset:0;z-index:9000;background:var(--bg,#eef2f9);overflow:auto;padding:14px 12px 60px}
+#secPage.on{display:block}#secPage .in{max-width:680px;margin:0 auto;display:grid;gap:12px}
+#secPage .card{margin:0}#secPage h3{margin:0 0 6px}#secPage p{margin:0 0 8px;line-height:1.8}
+#secPage label{display:block;margin:8px 0 0}#secPage input,#secPage textarea{width:100%;box-sizing:border-box;font-size:16px}
+#secPage textarea{font-family:monospace;font-size:12px;direction:ltr;text-align:left}
+#secPage .bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#secPage .bar .btn{flex:1 1 150px;min-height:44px;justify-content:center;text-align:center}
+#secPage .msg{font-weight:800;margin-top:8px;line-height:1.8}#secPage .msg.ok{color:#15803d}#secPage .msg.bad{color:var(--badB,#b91c1c)}
+#secPage .top{display:flex;justify-content:space-between;align-items:center;gap:8px}#secPage .top h2{margin:0;font-size:18px}
+</style>
+<div id="secPage"><div class="in">
+  <div class="top"><h2>🛡️ حماية قاعدة التفعيل</h2><button class="btn ghost" onclick="secClose()">إغلاق</button></div>
+  <div class="card"><h3>١) دخول الإدارة</h3><div id="secLog"></div></div>
+  <div class="card" id="secS2"><h3>٢) تجهيز القواعد الجديدة</h3>
+    <p class="muted">من صفحة القواعد في Firebase انسخ النص الموجود كاملاً والصقه هنا. تُضاف الحماية إليه ويبقى الباقي كما هو.</p>
+    <a class="btn ghost" id="secLnk" target="_blank" rel="noopener">فتح صفحة القواعد</a>
+    <label>القواعد الحالية<textarea id="secOld" rows="6" spellcheck="false"></textarea></label>
+    <div class="bar"><button class="btn primary" onclick="secBuild()">تجهيز القواعد</button><button class="btn ghost" onclick="secCopyOld()">نسخ القواعد القديمة للتراجع</button></div>
+    <div class="msg" id="secM2"></div>
+    <div id="secOut" style="display:none"><label>القواعد الجديدة<textarea id="secNew" rows="6" readonly></textarea></label><div class="bar"><button class="btn primary" onclick="secCopy()">نسخ القواعد الجديدة</button></div><p class="muted" style="margin-top:8px">الصقها في صفحة القواعد بدل النص القديم ثم اضغط Publish.</p></div>
+  </div>
+  <div class="card"><h3>٣) فحص الحماية</h3><p class="muted">يجرّب القراءة كشخص غريب. لا يغيّر أي بيانات.</p><div class="bar"><button class="btn primary" onclick="secTest()">افحص الآن</button></div><div class="msg" id="secM3"></div></div>
+</div></div>
+<script>
+/* مولّد القواعد: يُستعمل نفسه داخل اللوحة وفي الاختبار */
+function secRules(uid){
+  var A="(auth !== null && auth.uid === '"+uid+"')";
+  var N=function(f){ return "newData.child('"+f+"').val()"; }, D=function(f){ return "data.child('"+f+"').val()"; }, S=function(f){ return "("+N(f)+" === "+D(f)+")"; };
+  var all=function(L){ return L.map(S).join(' && '); }, or=function(){ return '('+[].slice.call(arguments).join(' || ')+')'; }, and=function(){ return '('+[].slice.call(arguments).join(' && ')+')'; };
+  /* ---------- الإدارة ---------- */
+  var ACT=or("data.child('plan').exists()","data.child('approvedAt').exists()","data.child('status').val() === 'approved'","(data.child('activatedAt').isNumber() && data.child('activatedAt').val() > 0)");
+  var STOP=or("data.child('accountDisabled').val() === true","(data.child('status').isString() && data.child('status').val().matches(/^(suspended|disabled|deleted|cancelled)$/))");
+  var statusOk=or(S('status'),and("!"+STOP,or(N('status')+" === 'pending'",N('status')+" === 'device_transfer_pending'",and(N('status')+" === 'trial'","!data.child('status').exists()"))));
+  var devOk=or(S('activeDeviceId'),"!newData.child('activeDeviceId').exists()",D('status')+" !== 'approved'",N('status')+" !== 'approved'",
+    and(or("!data.child('activeDeviceId').exists()","data.child('activeDeviceId').val() === ''"),or("!data.child('deviceReleasedAt').exists()","!data.child('releasedDevice').exists()",D('releasedDevice')+" === "+N('activeDeviceId'))));
+  var free=function(f){ return or(S(f),"!"+ACT); };
+  var main=and("newData.exists()",or("data.exists()","newData.child('status').isString()"),statusOk,devOk,
+    all(['plan','planCode','approvedAt','planChangedAt','previousPlan','previousExpiresAt','trialUntil','trialExtendedAt','trialExtCount','accountDisabled','disabledReason','onlineSync','onlineSyncUntil','onlineSyncTrial','onlineSyncMode','onlineSyncAt','receiptAt','receiptNo']),
+    or(S('activatedAt'),and("!"+ACT,N('activatedAt')+" === 0")),free('expiresAt'),free('registeredAt'),free('durationDays'),free('paidAmount'),
+    or(S('tempResetKey'),"!newData.child('tempResetKey').exists()"),or(S('email'),"!data.child('email').exists()"));
+  /* ---------- الجدول والحسابات ---------- */
+  var jStop=or("data.child('accountDisabled').val() === true","(data.child('status').isString() && data.child('status').val().matches(/^(suspended|deleted|cancelled)$/))");
+  var none=function(L){ return L.map(function(f){ return "!newData.child('"+f+"').exists()"; }).join(' && '); };
+  var jNew=and("!data.exists()",N('status')+" === 'pending'",none(['licKey','plan','expiresAt','approvedAt','qrlActive','qrlKey','legacy','paidAmount']));
+  var jLeg=and(N('status')+" === 'approved'",N('legacy')+" === true","newData.child('licKey').isString()","newData.child('licKey').val().length >= 16","newData.child('deviceCode').isString()","!"+jStop,
+    or("!data.child('deviceCode').exists()",S('deviceCode')),all(['approvedAt','planChangedAt','paidAmount','previousDeviceCode','disabledReason']),N('accountDisabled')+" !== true");
+  var jUpd=and("data.exists()","newData.exists()",
+    all(['plan','expiresAt','licKey','deviceCode','approvedAt','planChangedAt','previousPlan','previousExpiresAt','accountDisabled','disabledReason','qrlActive','qrlKey','qrlRevoked','paidAmount','legacy','previousDeviceCode','registeredAt','email']),
+    or(S('pwHash'),"!data.child('pwHash').exists()"),or(S('pendingPwHash'),"!data.child('pwHash').exists()"),
+    or(S('status'),and(N('status')+" === 'device_transfer_pending'","!"+jStop)),
+    or(S('statusBeforeTransfer'),N('statusBeforeTransfer')+" === "+D('status'),N('statusBeforeTransfer')+" === 'pending'"));
+  var j=function(ix){ return {".read":A,".indexOn":ix,"$k":{".read":true,".write":[A,jNew,jLeg,jUpd].join(' || ')}}; };
+  return {config:{".read":true,".write":A},adminMeta:{".read":A,".write":A},
+    accounts:{".read":A,".indexOn":["status","registeredAt","phone","schoolStage"],"$k":{".read":true,".write":A+' || '+main}},
+    jadwal:{accounts:j(["status","phone","deviceCode"])},hisabat:{accounts:j(["status","phone","deviceCode"])}};
+}
+/* يدمج الحماية في القواعد المنشورة حالياً ويترك كل ما عداها كما هو حرفياً */
+function secMerge(text,uid){
+  var t=String(text||'').replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g,function(m,s){ return s||''; }), o;
+  try{ o=JSON.parse(t); }catch(e){ return {err:'json'}; }
+  if(!o||typeof o.rules!=='object'||!o.rules) return {err:'norules'};
+  var R=o.rules, open=function(n){ return n&&['.read','.write'].some(function(k){ return n[k]!==undefined&&n[k]!==false&&n[k]!=='false'; }); };
+  if(open(R)||open(R.activation)||open(R.activation&&R.activation.jadwal)||open(R.activation&&R.activation.hisabat)) return {err:'parent'};
+  var W=Object.keys(R).concat(Object.keys(R.activation||{})).filter(function(k){ return k.charAt(0)==='$'; }); if(W.length) return {err:'wild'};
+  var N=secRules(uid), a=R.activation=R.activation||{};
+  Object.keys(N).forEach(function(k){ if(k==='jadwal'||k==='hisabat'){ a[k]=a[k]||{}; a[k].accounts=N[k].accounts; } else a[k]=N[k]; });
+  return {text:JSON.stringify(o,null,2)};
+}
+
+const LS_OLDR="daragat_admin_oldrules";
+function secMsg(id,t,ok){ const e=$(id); e.className="msg "+(ok?"ok":"bad"); e.textContent=t; }
+function secClose(){ $("secPage").classList.remove("on"); }
+function secOpen(denied){
+  const pg=$("secPage"); if(pg.classList.contains("on")&&denied) return; pg.classList.add("on"); pg.scrollTop=0;
+  $("secLnk").href="https://console.firebase.google.com/project/"+encodeURIComponent(cfg.firebase.projectId)+"/database/"+encodeURIComponent((String(cfg.firebase.databaseURL||"").match(/\/\/([^.]+)/)||[])[1]||"")+"/rules";
+  $("secLog").innerHTML='<p class="muted">جارٍ الاتصال…</p>';
+  secLoad().then(()=>secLogin(denied),()=>{ $("secLog").innerHTML='<p class="msg bad">تعذّر الاتصال. تأكد من الإنترنت ثم أعد فتح الصفحة.</p>'; });
+}
+function secLogin(denied){
+  const b=$("secLog"), S2=$("secS2");
+  S2.style.display=secUser?"":"none";
+  if(secUser){ b.innerHTML='<p class="msg '+(denied===true?'bad':'ok')+'">'+(denied===true?'هذا الحساب ليس حساب الإدارة المسجّل في القواعد. اخرج منه وادخل بالحساب الصحيح:':'✅ دخلت بحساب:')+' <span dir="ltr">'+esc(secUser.email||"")+'</span></p><div class="bar"><button class="btn ghost" onclick="secOut()">خروج من هذا الحساب</button></div>'; return; }
+  b.innerHTML='<p class="muted">'+(denied===true?'القاعدة محمية الآن. ادخل بحساب الإدارة لعرض المشتركين.':'أول مرة: اكتب بريداً لا تستعمله في زر «المتابعة بحساب Google» وكلمة سر قوية، ثم اضغط «إنشاء حساب الإدارة».')+'</p><form onsubmit="secGo(0);return false"><label>البريد<input type="email" id="secMail" dir="ltr" autocomplete="username"></label><label>كلمة السر<input type="password" id="secPw" dir="ltr" autocomplete="current-password"></label><div class="bar"><button class="btn primary" type="submit">دخول</button>'+(denied===true?'':'<button class="btn ghost" type="button" onclick="secGo(1)">إنشاء حساب الإدارة</button>')+'</div></form><div class="msg" id="secM1"></div>';
+}
+function secGo(mk){
+  const m=$("secMail").value.trim(), p=$("secPw").value;
+  if(!m||!p) return secMsg("secM1","اكتب البريد وكلمة السر.");
+  if(mk&&p.length<10) return secMsg("secM1","كلمة السر 10 أحرف على الأقل، لأنها تحمي كل المشتركين.");
+  secMsg("secM1","لحظة…",1);
+  (mk?secAu.createUserWithEmailAndPassword(m,p):secAu.signInWithEmailAndPassword(m,p)).then(()=>{ localStorage.setItem(LS_SEC,"1"); sessionStorage.setItem("sec_open","1"); location.reload(); }).catch(x=>{
+    const c=String(x&&(x.code||x.message));
+    secMsg("secM1",/operation-not-allowed|configuration-not-found/.test(c)?"فعّل «Email/Password» أولاً من Firebase ← Authentication ← Sign-in method.":/already-in-use/.test(c)?"هذا البريد له حساب. اضغط «دخول»، أو استعمل بريداً آخر.":/weak-password/.test(c)?"كلمة السر ضعيفة.":/invalid-email/.test(c)?"البريد غير صحيح.":/invalid|wrong-password|user-not-found/i.test(c)?"البريد أو كلمة السر غير صحيحة.":/too-many/.test(c)?"محاولات كثيرة. انتظر دقائق ثم أعد المحاولة.":/network/.test(c)?"لا يوجد اتصال بالإنترنت.":"تعذّر الدخول: "+c);
+  });
+}
+function secOut(){ if(!confirm("الخروج من حساب الإدارة على هذا الجهاز؟")) return; secAu.signOut().then(()=>{ localStorage.removeItem(LS_SEC); location.reload(); }); }
+function secBuild(){
+  $("secOut").style.display="none"; if(!secUser) return secMsg("secM2","ادخل بحساب الإدارة أولاً.");
+  const t=$("secOld").value.trim(); if(!t) return secMsg("secM2","الصق القواعد الحالية أولاً.");
+  if(t.indexOf("auth.uid === '")>=0&&t.indexOf("adminMeta")>=0&&t.indexOf(secUser.uid)<0&&!confirm("القواعد الملصوقة محمية بحساب آخر. هل تريد جعل حسابك الحالي هو حساب الإدارة؟")) return;
+  const r=secMerge(t,secUser.uid);
+  if(r.err) return secMsg("secM2",{json:"النص غير مكتمل. انسخه كاملاً من أول قوس إلى آخر قوس.",norules:"هذا ليس نص القواعد. يجب أن يبدأ بكلمة rules.",parent:"في قواعدك إذن مفتوح على مستوى أعلى يلغي الحماية. لا تنشر شيئاً، وأرسل النص إلى مطوّر البرنامج.",wild:"في قواعدك مسار عام يلغي الحماية. لا تنشر شيئاً، وأرسل النص إلى مطوّر البرنامج."}[r.err]);
+  if(t.indexOf(secUser.uid)<0) try{ localStorage.setItem(LS_OLDR,t); }catch(e){}
+  $("secNew").value=r.text; $("secOut").style.display=""; secMsg("secM2","✅ القواعد جاهزة، والقديمة محفوظة على هذا الجهاز للتراجع.",1);
+}
+function secClip(t,id){ const ok=()=>secMsg(id,"✅ نُسخت",1), old=()=>{ const a=document.createElement("textarea"); a.value=t; $("secPage").appendChild(a); a.select(); let d=false; try{ d=document.execCommand("copy"); }catch(e){} a.remove(); d?ok():secMsg(id,"تعذّر النسخ. حدّد النص وانسخه يدوياً."); }; try{ navigator.clipboard.writeText(t).then(ok,old); }catch(e){ old(); } }
+function secCopy(){ secClip($("secNew").value,"secM2"); }
+function secCopyOld(){ let t=""; try{ t=localStorage.getItem(LS_OLDR)||""; }catch(e){} if(!t) return secMsg("secM2","لا توجد قواعد قديمة محفوظة بعد."); secClip(t,"secM2"); }
+async function secTest(){
+  secMsg("secM3","جارٍ الفحص…",1); const B=String(cfg.firebase.databaseURL).replace(/\/$/,""), g=async p=>(await fetch(B+"/"+p+".json?shallow=true",{cache:"no-store"})).status;
+  try{
+    const L=[["activation/accounts","الإدارة"],["activation/jadwal/accounts","الجدول"],["activation/hisabat/accounts","الحسابات"],["activation/adminMeta","بيانات اللوحة"]], open=[]; for(const [p,n] of L) if(await g(p)===200) open.push(n);
+    const one=[]; for(const [p,n] of L.slice(0,3)) if(await g(p+"/__nb_check__")!==200) one.push(n); if(await g("activation/config")!==200) one.push("إعداد Google");
+    if(one.length) return secMsg("secM3","⚠️ قراءة الزبون لحسابه مغلقة في: "+one.join("، ")+". أعد القواعد القديمة وأخبر المطوّر.");
+    if(open.length) return secMsg("secM3","❌ ما زال الغريب يستطيع قراءة قوائم: "+open.join("، ")+".");
+    secMsg("secM3","✅ القوائم مغلقة على الغرباء، والزبائن يصلون إلى حساباتهم.",1);
+  }catch(e){ secMsg("secM3","تعذّر الفحص. تأكد من الإنترنت."); }
+}
+try{ if(sessionStorage.getItem("sec_open")==="1"){ sessionStorage.removeItem("sec_open"); if(localStorage.getItem(LS_SES)==="1") secOpen(); } }catch(e){}
 </script>
 </body>
 </html>
