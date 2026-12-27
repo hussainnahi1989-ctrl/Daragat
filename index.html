@@ -19253,7 +19253,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "2.1.7";
+  const APP_VERSION = "2.1.8";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -22429,17 +22429,44 @@ var CL = (function(){
   function locked(){ try{ return typeof window.nbAccLocked === 'function' && window.nbAccLocked(); }catch(e){ return false; } }
   function hostOn(){ try{ return !!S.on && !!S.code && !G.isGuest() && !isTeacherPage() && !locked(); }catch(e){ return false; } }
   function isTeacherPage(){ return !!document.getElementById('ustApp') || /[?&]app=teacher/.test(location.search); }
+  /* 2.1.8: عدّاد حجم المزامنة أونلاين (أحجام فقط، بلا أي محتوى) لتبويب «الاستهلاك» في لوحة الإدارة.
+     d=تنزيل من السيرفر (ما يستلمه جهاز المدرسة + ما يستلمه المعلم)، u=رفع، n=طلبات. يُرسل كحد أقصى مرة في الساعة عبر الاتصال المفتوح أصلاً. */
+  var K_U = 'daragat_osync_use_v1', U8 = lsJson(K_U, null) || {}, uT = null, uAt = 0, uBusy = false;
+  function uMon(){ var d = new Date(now() + offset); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function uRoll(){ var m = uMon(); if(U8.m !== m){ var o = U8.m && U8.m < m ? {m: U8.m, d: U8.d || 0, u: U8.u || 0, n: U8.n || 0} : null; U8 = {m: m, d: 0, u: 0, n: 0, p: o || U8.p || null, ek: U8.ek || '', k: 1}; } }
+  function uLen(x){ var t = typeof x === 'string' ? x : JSON.stringify(x) || ''; t = JSON.stringify(t); try{ return new TextEncoder().encode(t).length + 120; }catch(e){ return t.length + 120; } }
+  function uAdd(x, req){ try{ uRoll(); var b = uLen(x); U8.d += b; U8.u += b; if(req) U8.n++; U8.k = 1; if(!uT) uT = setTimeout(function(){ uT = null; lsSet(K_U, JSON.stringify(U8)); }, 4000); }catch(e){} }
+  function uPush(){
+    try{
+      if(!serving || !db || !S.ek || uBusy || now() - uAt < 36e5) return; uRoll(); if(!U8.k && U8.ek === S.ek) return;
+      uBusy = true; uAt = now(); var base = 'activation/accounts/' + S.ek, x = db, done = function(){ uBusy = false; };
+      /* لا كتابة إلا لحساب موجود والميزة مفعّلة فيه (فلا يُنشأ حساب محذوف من جديد) */
+      Promise.resolve(x.ref(base + '/onlineSync').once('value')).then(function(a){
+        if(!a || a.val() !== true) return;
+        var pre = U8.ek === S.ek ? Promise.resolve(null) : Promise.resolve(x.ref(base + '/osUse').once('value')).then(function(b){ return (b && b.val()) || null; });
+        return pre.then(function(r){
+          if(U8.ek !== S.ek){ if(U8.ek){ U8.d = U8.u = U8.n = 0; U8.p = null; }   /* حساب آخر على الجهاز نفسه */
+            if(r && r.m === U8.m){ U8.d += +r.d || 0; U8.u += +r.u || 0; U8.n += +r.n || 0; U8.p = U8.p || r.p || null; } else if(r && r.m && r.m < U8.m && !U8.p) U8.p = {m: r.m, d: +r.d || 0, u: +r.u || 0, n: +r.n || 0};   /* جهاز جديد أو إعادة تثبيت: يكمل من آخر رقم */
+            U8.ek = S.ek; }
+          var v = {m: U8.m, d: Math.round(U8.d), u: Math.round(U8.u), n: U8.n, at: TS()}; if(U8.p) v.p = U8.p;
+          return Promise.resolve(x.ref(base + '/osUse').set(v)).then(function(){ if(v.d === Math.round(U8.d) && v.n === U8.n) U8.k = 0; lsSet(K_U, JSON.stringify(U8)); });
+        });
+      }).then(done, done);
+    }catch(e){ uBusy = false; }
+  }
   function onReq(s){
     var v = s.val(), key = s.key; try{ s.ref.remove(); }catch(e){}
     bump();
     if(!v || !v.o) return;
+    uAdd(v.o, 1);
     if(v.t && typeof v.t === 'number' && (now() + offset) - v.t > 150000) return;   /* طلب قديم لم يُخدم في وقته */
     var o = null; try{ o = JSON.parse(v.o); }catch(e){ return; }
     var pr;
     try{ pr = Promise.resolve((o && o.op === 'tatt') ? (window.nbAttHost ? window.nbAttHost(o, H.attWho) : {ok: 0, err: 'cloud-off'}) : (o && (o.op === 'tsync' || o.op === 'tmsg')) ? H.cloudTeacher(o) : rlyHost(o, v.p || '')); }   /* 1.99.185: tatt = حضور الملاك بالباركود */catch(e){ pr = Promise.resolve({ok: 0, err: String(e && e.message || e)}); }
     var code0 = S.code;
     pr.then(null, function(e){ return {ok: 0, err: String(e && e.message || e)}; }).then(function(resp){
-      try{ db.ref(P(code0) + '/r/' + key).set(JSON.stringify(resp)); }catch(e){}
+      var rs = JSON.stringify(resp); try{ db.ref(P(code0) + '/r/' + key).set(rs); }catch(e){}
+      uAdd(rs);
       lastServe = now();
     });
   }
@@ -22448,6 +22475,7 @@ var CL = (function(){
   function onOut(s){
     var v = s && s.val(), key = s && s.key, ref = s && s.ref;
     if(!v || !v.o){ try{ ref.remove(); }catch(e){} return; }
+    uAdd(v.o, 1);
     var o = null; try{ o = JSON.parse(v.o); }catch(e){ try{ ref.remove(); }catch(x){} return; }
     var r = null; try{ r = H.cloudOutbox(o); }catch(e){ r = {ok: 0, err: String(e && e.message || e)}; }
     try{ db.ref(P(S.code) + '/a/' + key).set({j: JSON.stringify({id: String(o.pushId || ''), pt: +o.pt || 0, ok: r && r.ok ? 1 : 0, stale: r && r.stale ? 1 : 0, err: (r && r.err) || '', ack: (r && r.ack) || null}), t: TS()}); }catch(e){}
@@ -22483,6 +22511,7 @@ var CL = (function(){
     if(hostIdle()){ if(serving){ dlog('cloud: host idle 30m — disconnected'); stop(); } return; }   /* 1.99.188 */
     serve();
     publishVersions();
+    uPush();
   }
   /* 1.99.188: سكون الاتصال — بعد ٣٠ دقيقة بلا لمس ولا طلبات من المعلمين يُقطع الاتصال الدائم (يحرّر مكاناً في حد الاتصالات المتزامنة)،
      ويعود فوراً عند أول لمسة أو ضغطة. شاشة باركود الحضور المفتوحة تُبقيه متصلاً. ما يرسله المعلم أثناء السكون يُحفظ على الإنترنت ويصل عند العودة. */
@@ -22535,7 +22564,7 @@ var CL = (function(){
     peek: function(code, tid){ code = normCl(code); if(code.length !== 8 || !tid) return Promise.resolve(null); var f = window.__nbFetch || window.fetch; return Promise.resolve(f(dbUrl() + '/' + P(code) + '/v/' + encodeURIComponent(tid) + '.json', {cache: 'no-store'})).then(function(r){ return r && r.ok ? r.json() : null; }).catch(function(){ return null; }); },
     info: function(){ return {on: !!S.on && !locked(), code: S.code || '', mode: S.mode || 'poll', serving: serving, lastServe: lastServe, users: users, until: S.until || 0, expired: !!S.expired}; },
     isMain: function(){ try{ return !G.isGuest() && !isTeacherPage(); }catch(e){ return false; } },
-    refresh: refreshFeature, tick: tick
+    refresh: refreshFeature, tick: tick, usage: function(){ return U8; }
   };
 })();
 window.__nbCloud = CL;
@@ -52432,6 +52461,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['2.1.8','27 كانون الأول 2026',[
+  ['📊','الربط أونلاين','قياس حجم المزامنة أونلاين (الحجم فقط، بلا أي بيانات) للمحافظة على سرعة الخدمة.','تطبيق الأستاذ']
+ ]],
  ['2.1.7','27 كانون الأول 2026',[
   ['🔍','بحث ذكي عن القيود','اكتب الاسم الكامل أو أجزاء منه (علي كاظم)، أو رقم القيد، أو الاسم مع الرقم. يتجاهل الهمزات ويعرض الأقرب أولاً. وأُصلحت كتابة المسافة في بحث القيود.','القيود + 🔍 الشريط العلوي'],
   ['🗑️','حذف القيد نهائي','القيد المحذوف من «قيود طلاب المدرسة» لا يعود بعد الحفظ.','القيود ← قيود طلاب المدرسة'],

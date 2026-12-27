@@ -1564,6 +1564,85 @@ window.nbReceiptCanvas=function(r){ return Promise.all([logoImg(),stampImg()]).t
 </script>
 
 
+<!-- ===================== 2.1.8: تبويبا «أونلاين» و«الاستهلاك» — عرض فقط، لا يكتبان أي شيء في الحسابات ===================== -->
+<style id="us-css">
+.us-head{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:11px;margin-bottom:14px}
+.us-head .stat .num{font-size:22px}.us-head .stat .num small{font-size:12px;font-weight:800;color:var(--mut)}
+@media(max-width:560px){.us-head{grid-template-columns:1fr 1fr}}
+.us-lim{display:grid;gap:14px}.us-lim .l{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:800;margin-bottom:6px}.us-lim .l span{color:var(--mut);font-weight:700}
+.us-bar{height:12px;border-radius:99px;background:var(--card2);border:1px solid var(--bd);overflow:hidden}.us-bar i{display:block;height:100%;border-radius:99px;background:var(--okB);min-width:3px}.us-bar i.w{background:var(--warnB)}.us-bar i.b{background:var(--badB)}
+.us-top{display:grid;gap:8px}
+.us-r{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:11px;align-items:center;width:100%;text-align:right;font-family:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:13px;padding:11px 12px;cursor:pointer}
+.us-r:hover{background:var(--card2)}.us-r .n{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-weight:900;font-size:14px;background:var(--priS);color:var(--pri)}.us-r:nth-child(-n+3) .n{background:var(--goldS);color:#8a5a00}body.admin-dark .us-r:nth-child(-n+3) .n{color:var(--gold)}
+.us-r b{display:block;font-size:14.5px;font-weight:900;overflow-wrap:anywhere}.us-r small{display:block;font-size:11.5px;color:var(--mut);font-weight:700;margin-top:3px}.us-r .us-bar{height:7px;margin-top:7px}.us-r .us-bar i{background:var(--pri)}
+.us-r .v{text-align:left;font-weight:900;font-size:15px;white-space:nowrap}.us-r .v small{text-align:left}
+.us-note{font-size:12.5px;color:var(--tx2);line-height:1.9;font-weight:700;margin:0}.us-note a{color:var(--pri)}
+</style>
+<script>
+(function(){
+'use strict';
+var ON='all', PER='m', LIM={d:10*1e9,s:1e9,c:100};
+function list(){ return Object.entries(allAccounts||{}).filter(function(e){ return e[1]&&typeof e[1]==='object'; }).map(function(e){ return Object.assign({emailKey:e[0],email:(e[1].email||e[0].replace(/,/g,'.'))},e[1]); }); }
+function stopped(r){ return r.accountDisabled||['suspended','disabled','deleted','cancelled','rejected'].indexOf(r.status)>=0; }
+/* حالة الأونلاين: act=يعمل الآن، trial=يعمل ضمن التجربة، end=منتهٍ، '' = غير مفعّل */
+function st(r){
+  if(r.onlineSync!==true||stopped(r)) return ''; var now=Date.now(), u=+r.onlineSyncUntil||0, t=r.status!=='approved'?(trialEndOf(r)||0):0;
+  if((u&&u<=now)||(t&&t<=now)) return 'end'; return t?'trial':'act';
+}
+function endOf(r){ var u=+r.onlineSyncUntil||0, t=r.status!=='approved'?(trialEndOf(r)||0):0; return t&&(!u||t<u)?t:u; }
+function days(r){ var e=endOf(r); return e?Math.ceil((e-Date.now())/864e5):null; }
+function sz(n){ return '<bdi dir="ltr">'+sz0(n)+'</bdi>'; }
+function sz0(n){ n=+n||0; return n>=1e9?(n/1e9).toFixed(2)+' GB':n>=1e6?(n/1e6).toFixed(1)+' MB':n>=1e3?Math.round(n/1e3)+' KB':Math.round(n)+' B'; }
+function nf(n){ return (+n||0).toLocaleString('en-US'); }
+function mon(k){ var d=new Date(); if(k==='p') d=new Date(d.getFullYear(),d.getMonth()-1,1); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2); }
+/* قراءة قياس شهر محدد من حساب: الشهر الحالي أو السابق */
+function use(r,m){ var u=r.osUse; if(!u||typeof u!=='object') return null; var x=u.m===m?u:(u.p&&u.p.m===m?u.p:null); return x?{d:Math.max(0,+x.d||0),u:Math.max(0,+x.u||0),n:Math.max(0,+x.n||0),at:+u.at||0}:{d:0,u:0,n:0,at:+u.at||0,none:1}; }
+
+function drawOn(){
+  var L=list(), A=[], T=[], S=[], E=[]; L.forEach(function(r){ var s=st(r); if(s==='act') A.push(r); else if(s==='trial') T.push(r); else if(s==='end') E.push(r); });
+  var all=A.concat(T); S=all.filter(function(r){ var d=days(r); return r.status==='approved'&&d!==null&&d<=30; });
+  var b=$('bOnl'); if(b) b.textContent=all.length; var box=$('tab-online'); if(!box) return;
+  var V={all:all,act:A,trial:T,soon:S,end:E}, N={all:'المفعّلون أونلاين',act:'أونلاين باشتراك',trial:'أونلاين تجريبي',soon:'ينتهي خلال 30 يوماً',end:'انتهى الربط أونلاين'}, cur=(V[ON]||all).slice();
+  cur.sort(function(a,b){ return (endOf(a)||9e15)-(endOf(b)||9e15); });
+  var chip=function(k,t){ return '<button type="button" class="'+(ON===k?'on':'')+'" onclick="nbOnl(\''+k+'\')">'+t+' ('+V[k].length+')</button>'; };
+  box.innerHTML='<div class="ap-filter">'+chip('all','🌐 الكل')+chip('act','✅ باشتراك')+chip('trial','🆓 تجريبي')+chip('soon','⏳ ينتهي خلال 30 يوماً')+chip('end','⛔ انتهى')+'</div>'+
+    (cur.length?'<div class="card"><h3 class="card-title">'+N[ON]+' <span class="count">'+cur.length+'</span><span class="note">الأقرب انتهاءً أولاً — اضغط الاسم للتجديد أو الإيقاف</span></h3><div class="ac-list">'+cur.map(function(r,i){ var d=days(r), e=endOf(r), s=st(r);
+      return acStrip({app:'d',key:r.emailKey,n:i+1,title:r.schoolName||r.principalName||r.name||r.email,phone:normIraqPhone(r.phone||'')||r.phone||'',c:s==='end'?'bad':s==='trial'?'':d!==null&&d<=30?'wait':'perm',k:s==='end'?'انتهى':s==='trial'?'تجريبي':'مفعّل',s:e?(s==='end'?'في ':'حتى ')+osDate(e)+(s==='end'?'':' · باقي '+d+' يوم'):'بلا تاريخ انتهاء',x:''}); }).join('')+'</div></div>':'<div class="card"><p class="muted">لا يوجد زبائن في هذا القسم.</p></div>');
+}
+window.nbOnl=function(k){ ON=k; drawOn(); };
+
+function bar(v,m){ var p=m?v/m*100:0; return '<div class="us-bar"><i class="'+(p>=90?'b':p>=70?'w':'')+'" style="width:'+Math.min(100,p).toFixed(2)+'%"></i></div>'; }
+function pct(v,m){ var p=m?v/m*100:0; return (p>0&&p<0.1?'أقل من 0.1':p.toFixed(1))+'%'; }
+function drawUse(){
+  var box=$('tab-usage'); if(!box||box.style.display==='none') return;
+  var L=list(), m=mon(PER), R=[], d=0, u=0, n=0, last=0, onl=0, got=0;
+  L.forEach(function(r){ var s=st(r), on=s==='act'||s==='trial', x=use(r,m); if(on) onl++; if(!x) return; if(on) got++; last=Math.max(last,x.at); d+=x.d; u+=x.u; n+=x.n; if(x.d+x.u>0) R.push({r:r,x:x}); });
+  R.sort(function(a,b){ return b.x.d-a.x.d||b.x.u-a.x.u; });
+  var store=0; try{ store=new Blob([JSON.stringify(allAccounts||{})]).size; }catch(e){}
+  var top=R.slice(0,10), mx=top.length?top[0].x.d||1:1, td=top.reduce(function(s,z){ return s+z.x.d; },0);
+  var card=function(c,i,v,t){ return '<div class="stat '+c+'"><div class="ic">'+i+'</div><div class="num">'+v+'</div><div class="lbl">'+t+'</div></div>'; };
+  box.innerHTML='<div class="ap-filter"><button type="button" class="'+(PER==='m'?'on':'')+'" onclick="nbUse(\'m\')">هذا الشهر ('+mon('m')+')</button><button type="button" class="'+(PER==='p'?'on':'')+'" onclick="nbUse(\'p\')">الشهر السابق ('+mon('p')+')</button></div>'+
+    '<div class="us-head">'+card('info','⬇️',sz(d),'التنزيل الكلي (المحسوب في الفاتورة)')+card('ok','⬆️',sz(u),'الرفع الكلي (بلا كلفة)')+card('vio','🔁',nf(n),'عدد طلبات المزامنة')+card('trial','🏫',nf(R.length),'زبائن استهلكوا فعلاً')+'</div>'+
+    '<div class="card"><h3 class="card-title">📏 مقارنة بحدود خطة Firebase المجانية</h3><div class="us-lim">'+
+      '<div><div class="l"><b>التنزيل الشهري: '+sz(d)+'</b><span>'+pct(d,LIM.d)+' من <bdi dir="ltr">10 GB</bdi></span></div>'+bar(d,LIM.d)+'</div>'+
+      '<div><div class="l"><b>حجم حسابات الزبائن المخزّنة: '+sz(store)+'</b><span>'+pct(store,LIM.s)+' من <bdi dir="ltr">1 GB</bdi></span></div>'+bar(store,LIM.s)+'</div>'+
+      '<div><div class="l"><b>مدارس أونلاين مفعّلة: '+nf(onl)+'</b><span>الحد 100 جهاز متصل في اللحظة نفسها (المدارس ومعلموها)</span></div>'+bar(onl,LIM.c)+'</div></div></div>'+
+    '<div class="card"><h3 class="card-title">🏆 أعلى 10 مستهلكين <span class="count">'+top.length+'</span>'+(top.length&&d?'<span class="note">يشكّلون '+pct(td,d)+' من التنزيل</span>':'')+'</h3>'+
+      (top.length?'<div class="us-top">'+top.map(function(z,i){ var r=z.r, x=z.x; return '<button type="button" class="us-r" data-usk="'+esc(r.emailKey)+'"><span class="n">'+(i+1)+'</span><span><b>'+esc(r.schoolName||r.principalName||r.name||r.email)+'</b><small>'+nf(x.n)+' طلب · رفع '+sz(x.u)+(x.at?' · آخر قياس '+esc(fmtDate(x.at)):'')+'</small><div class="us-bar"><i style="width:'+Math.max(1,x.d/mx*100).toFixed(1)+'%"></i></div></span><span class="v">'+sz(x.d)+'<small>'+pct(x.d,d)+'</small></span></button>'; }).join('')+'</div>':'<p class="muted">لم يصل أي قياس لهذا الشهر بعد. يبدأ القياس من الإصدار 2.1.8، ويصل عند فتح الزبون للبرنامج وهو متصل بالإنترنت.</p>')+'</div>'+
+    '<div class="card"><p class="us-note">📡 وصل القياس من <b>'+got+'</b> من أصل <b>'+onl+'</b> زبون أونلاين'+(last?'، وآخر تحديث '+esc(fmtDate(last)):'')+'.<br>يشمل القياس مزامنة تطبيق الأستاذ والحضور عبر الإنترنت، ويصل من كل مدرسة مرة في الساعة تقريباً. لا يشمل فحص التفعيل وفتح هذه اللوحة (كل فتح يحمّل نحو '+sz(store)+').<br>الأرقام تقريبية وتفيد في المقارنة بين الزبائن. الرقم الرسمي للفاتورة في Firebase ← Realtime Database ← Usage.</p></div>';
+}
+window.nbUse=function(k){ PER=k; drawUse(); };
+document.addEventListener('click',function(e){ var b=e.target.closest&&e.target.closest('[data-usk]'); if(b) acOpen('d',b.getAttribute('data-usk')); });
+
+var nav=document.querySelector('#dashPage>nav.tabs')||document.querySelector('nav.tabs'), main=$('tab-all')&&$('tab-all').parentNode; if(!nav||!main) return;
+function tab(k,h,after){ var b=document.createElement('button'); b.setAttribute('data-tab',k); b.innerHTML=h; var a=after&&nav.querySelector('[data-tab="'+after+'"]'); if(a) a.insertAdjacentElement('afterend',b); else nav.appendChild(b); var d=document.createElement('div'); d.id='tab-'+k; d.className='tab'; d.style.display='none'; main.appendChild(d); }
+tab('online','🌐 أونلاين <span class="badge info" id="bOnl">0</span>','approved'); tab('usage','📊 الاستهلاك');
+var oR=window.renderAll; window.renderAll=function(){ var r=oR.apply(this,arguments); try{ drawOn(); drawUse(); }catch(e){ try{ console.warn('nb-usage',e); }catch(_){} } return r; };
+var oS=window.switchTab; window.switchTab=function(n){ var r=oS.apply(this,arguments); try{ if(n==='usage') drawUse(); if(n==='online') drawOn(); }catch(e){} return r; };
+})();
+</script>
+
+
 <!-- ===================== قسم «الجدول» في لوحة التفعيل =====================
      مستقل تمامًا عن قسم «الإدارة»: يقرأ ويكتب في activation/jadwal/accounts فقط،
      ولا يغيّر أي دالة أو بيانات من قسم الإدارة. -->
@@ -2138,6 +2217,158 @@ body.hs-mode #hsWrap{display:block}
     if(ok){ clearInterval(iv); build(); }
     else if(tries>600) clearInterval(iv);
   },300);
+})();
+</script>
+
+<!-- ===================== قسم «المهنية» (الجدول الأسبوعي للمدارس المهنية — مستودع Mahani) =====================
+     مستقل تماماً: يتصل بمشروع Firebase الخاص بالتطبيق المهني (mahani-b6902) بحساب الإدارة نفسه المستعمل في لوحته،
+     ويكتب الحقول نفسها التي تكتبها لوحته. لا يقرأ ولا يكتب شيئاً في بيانات «الإدارة» أو «الجدول» أو «الحسابات». -->
+<style id="mh-css">
+#mhWrap{display:none}
+body.mh-mode #dashPage>nav.tabs,body.mh-mode #srchBar,body.mh-mode #dashPage>main,body.mh-mode #jdWrap,body.mh-mode #hsWrap{display:none!important}
+body.mh-mode #mhWrap{display:block}
+#mhWrap main{max-width:1400px;margin:0 auto;padding:12px}
+#appSwitch .mh-n{display:inline-block;min-width:19px;background:#dc2626;color:#fff;border-radius:99px;padding:0 6px;font-size:11px;line-height:19px;margin-inline-start:5px}#appSwitch .mh-n:empty{display:none}
+.mh-login{max-width:430px;margin:18px auto}.mh-login label{display:block;margin:10px 0;font-weight:800;font-size:13px}.mh-login input{width:100%;margin-top:5px}
+.mh-err{color:var(--badB);font-weight:800;font-size:13px;margin:10px 0 0;line-height:1.8}.mh-err:empty{display:none}
+#mhWrap table.mh-sale,#acPage table.mh-sale{width:100%;min-width:0;table-layout:auto;border-collapse:collapse;font-size:12.5px}table.mh-sale th,table.mh-sale td{padding:9px 4px;overflow-wrap:anywhere;border-bottom:1px solid var(--bd);text-align:right}.mh-sale th{color:var(--mut);font-size:12px}table.mh-sale .btn{white-space:nowrap;padding:5px 7px}
+</style>
+<script>
+/* ===== mahani-admin v1 ===== */
+(function(){
+  'use strict';
+  var CFG={apiKey:"AIzaSyChHkinZ_FjiFTqUs5X1BoIKTPpAaMdNXU",authDomain:"mahani-b6902.firebaseapp.com",databaseURL:"https://mahani-b6902-default-rtdb.firebaseio.com",projectId:"mahani-b6902",storageBucket:"mahani-b6902.firebasestorage.app",messagingSenderId:"840413454944",appId:"1:840413454944:web:3956ec04d968d37d4a1905"};
+  var ROOT='apps/vts-professional-timetable/devices', AUTH_JS='https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js';
+  var LS_APP='daragat_admin_app_mh', LS_IN='daragat_admin_mh_in', PRICES='mahani_prices_v1';
+  var dev={}, tab='all', q='', app2=null, au=null, mdb=null, user=null, off=null, loading=null, readErr='', got=false;
+  var ALPHA='23456789ABCDEFGHJKMNPQRSTUVWXYZ', DAY=86400000;
+  var PLN=[[30,'شهر','شهري'],[90,'3 أشهر','ثلاثة أشهر'],[365,'سنة','سنوي'],[0,'دائم','دائم']];
+  var DT={mobile:'📱 موبايل',tablet:'📟 تابلت',desktop:'💻 حاسوب'}, SG={primary:'ابتدائية',preparatory:'إعدادية',secondary:'ثانوية',vocational:'مهنية',other:'أخرى'}, GN={boys:'بنين',girls:'بنات',mixed:'مختلطة'};
+  function E(s){ return esc(s==null?'':s); } function J(s){ return jsq(s); }
+  function lsG(k){ try{ return localStorage.getItem(k)||''; }catch(e){ return ''; } }
+  function lsS(k,v){ try{ if(v) localStorage.setItem(k,v); else localStorage.removeItem(k); }catch(e){} }
+
+  /* ---------- المفاتيح اليدوية: مطابقة لبرنامج المهنية ---------- */
+  function west(s){ return String(s==null?'':s).replace(/[٠-٩]/g,function(d){ return String(d.charCodeAt(0)-0x0660); }).replace(/[۰-۹]/g,function(d){ return String(d.charCodeAt(0)-0x06F0); }).replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,''); }
+  function devClean(v,pre){ var s=west(v).trim().toUpperCase(), c=s.replace(/[^A-Z0-9]/g,''); if(new RegExp('^'+pre+'(?:[\\s_-]|$)').test(s)||(c.length===15&&c.indexOf(pre)===0)) c=c.slice(3); return c.length===12&&c.split('').every(function(x){ return ALPHA.indexOf(x)>=0; })?c:''; }
+  function h32(t){ var h=0x811c9dc5; for(var i=0;i<t.length;i++){ h^=t.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; h^=h>>>13; } return h>>>0; }
+  function vtsKey(d){ var S='VTS-PROFESSIONAL-TIMETABLE-HN-2026-9B7', o='', x='vts-professional-timetable|'+d+'|'+S, p=''; for(var r=0;r<7;r++){ x=S+'|'+r+'|'+x+'|'+h32(x+'|'+r); o+=('00000000'+h32(x).toString(16)).slice(-8); } o=o.toUpperCase(); for(var i=0;i<16;i++) p+=ALPHA[parseInt(o.substr(i*2,2),16)%ALPHA.length]; return 'VTS-'+p.replace(/(.{4})/g,'$1-').replace(/-$/,''); }
+  function fmtDev(c){ return 'VTS-'+String(c).replace(/(.{4})/g,'$1-').replace(/-$/,''); }
+  function qrl(d){ var k=window.__jdKeys&&window.__jdKeys.qrlKey(d)||''; return k?k.slice(0,3)+'-'+k.slice(3).replace(/(.{4})/g,'$1-').replace(/-$/,''):''; }
+  window.__mhKeys={vtsKey:vtsKey,devClean:devClean,qrl:qrl};
+
+  /* ---------- الأسعار والمبيعات (نفس سجل لوحة المهنية) ---------- */
+  function prices(){ var d={'30':5000,'90':10000,'365':25000,'0':50000}, p={}; try{ p=JSON.parse(lsG(PRICES)||'{}')||{}; }catch(e){} Object.keys(d).forEach(function(k){ d[k]=+p[k]||d[k]; }); return d; }
+  function num(v){ return Math.max(0,+west(v).replace(/[^0-9]/g,'')||0); }
+  function iq(n){ return (+n||0).toLocaleString('en-US')+' د.ع'; }
+  function saleLab(d){ return d===0?'دائم':d<=31?'شهري':d<=91?'٣ أشهر':'سنوي'; }
+  function planName(d){ return (PLN.filter(function(p){ return p[0]===d; })[0]||[])[2]||''; }
+  function sales(){ var o=[]; Object.keys(dev).forEach(function(c){ var d=dev[c]||{}, S=d.sales||{}; Object.keys(S).forEach(function(t){ var s=S[t]||{}; o.push({c:c,t:t,at:+s.at||+t,plan:s.plan||saleLab(+s.days||0),price:+s.price||0,school:s.school||d.school||'',phone:s.phone||d.phone||''}); }); }); return o.sort(function(a,b){ return b.at-a.at; }); }
+
+  /* ---------- الحالة ---------- */
+  function st(r){ if(r.status==='active'){ var e=+r.expiresAt||0; return e&&e<Date.now()?'expired':'active'; } return r.status==='revoked'?'revoked':'pending'; }
+  function kind(r){ var s=st(r), e=+r.expiresAt||0; if(s==='revoked') return {c:'bad',k:'ملغى',s:''}; if(s==='expired') return {c:'bad',k:'منتهي',s:r.plan||''};
+    if(s==='active') return e?{c:'timed',k:r.plan||'مؤقت',s:'باقي '+Math.ceil((e-Date.now())/DAY)+' يوم'}:{c:'perm',k:'دائم',s:'مفعّل'}; return r.phone?{c:'wait',k:'غير مفعّل',s:'📞 يريد التفعيل'}:{c:'',k:'غير مفعّل',s:'فتح التطبيق فقط'}; }
+  function list(){ return Object.keys(dev).filter(function(k){ return dev[k]&&typeof dev[k]==='object'; }).map(function(k){ return Object.assign({},dev[k],{key:k}); }); }
+  function ts(r){ return st(r)==='pending'?(+r.createdAt||0):Math.max(+r.activatedAt||0,+r.revokedAt||0,+r.createdAt||0); }
+  function wa(r){ var p=normIraqPhone(r.phone||''), w=waPhone(p); return /^07\d{9}$/.test(p)&&w?'https://wa.me/'+w+'?text='+encodeURIComponent('السلام عليكم، بخصوص برنامج الجدول الأسبوعي للمدارس المهنية'+(r.school?' — '+r.school:'')):''; }
+
+  /* ---------- الاتصال والدخول ---------- */
+  function load(){
+    if(au) return Promise.resolve(); if(loading) return loading;
+    return loading=new Promise(function(ok,no){
+      function go(){ try{ app2=(firebase.apps||[]).filter(function(a){ return a.name==='mahani'; })[0]||firebase.initializeApp(CFG,'mahani'); au=app2.auth(); mdb=app2.database(); au.onAuthStateChanged(onUser); ok(); }catch(e){ au=null; loading=null; no(e); } }
+      if(firebase.auth) return go();
+      var s=document.createElement('script'); s.src=AUTH_JS; s.onload=go; s.onerror=function(){ s.remove(); loading=null; no(new Error('net')); }; document.head.appendChild(s); });
+  }
+  function onUser(u){
+    user=u||null; if(off){ off(); off=null; } dev={}; got=false; readErr='';
+    if(!user){ lsS(LS_IN,''); login(); return; } lsS(LS_IN,'1');
+    var rf=mdb.ref(ROOT), cb=rf.on('value',function(s){ dev=s.val()||{}; got=true; readErr=''; render(); },function(e){ readErr=/permission/i.test(String(e&&(e.code||e.message)))?'هذا الحساب ليس حساب الإدارة المسموح له في قواعد التطبيق المهني. ادخل بالحساب نفسه الذي تستعمله في لوحة المهنية.':'تعذّر قراءة الأجهزة: '+(e&&e.message||''); render(); });
+    off=function(){ rf.off('value',cb); }; render();
+  }
+  function start(){ var b=$('mhBody'); if(au){ user?render():login(); return; } if(b) b.innerHTML='<div class="card"><p class="muted">جارٍ الاتصال بقاعدة التطبيق المهني…</p></div>'; load().catch(function(){ if(b) b.innerHTML='<div class="card"><p class="muted">❌ تعذّر الاتصال. تأكد من الإنترنت.</p><button class="btn primary" onclick="mhRetry()">إعادة المحاولة</button></div>'; }); }
+  window.mhRetry=start;
+  function login(){
+    var b=$('mhBody'); if(!b) return; $('mhStats').innerHTML=''; badges([]); if($('mhMail')) return; var c={}; try{ c=JSON.parse(decodeURIComponent(escape(atob(lsG('mahani_admin_creds_v1')))))||{}; }catch(e){}
+    b.innerHTML='<div class="card mh-login"><h3 class="card-title">🛠️ دخول قسم المهنية</h3><p class="muted">ادخل مرة واحدة بالبريد وكلمة السر اللذين تستعملهما في لوحة التطبيق المهني. يبقى الدخول محفوظاً على هذا الجهاز.</p><form onsubmit="return mhLogin(event)"><label>البريد<input type="email" id="mhMail" dir="ltr" autocomplete="username" value="'+E(c.e||'')+'"></label><label>كلمة السر<input type="password" id="mhPass" dir="ltr" autocomplete="current-password" value="'+E(c.p||'')+'"></label><button class="btn primary" id="mhGo" type="submit">دخول</button><p class="mh-err" id="mhErr"></p></form></div>';
+  }
+  window.mhLogin=function(ev){ if(ev) ev.preventDefault(); var m=$('mhMail').value.trim(), p=$('mhPass').value, e=$('mhErr'), g=$('mhGo'); e.textContent=''; if(!m||!p){ e.textContent='اكتب البريد وكلمة السر.'; return false; } g.disabled=true;
+    au.signInWithEmailAndPassword(m,p).catch(function(x){ var c=String(x&&(x.code||x.message)); e.textContent=/invalid|wrong-password|user-not-found/i.test(c)?'البريد أو كلمة السر غير صحيحة.':/too-many/i.test(c)?'محاولات كثيرة. انتظر دقائق ثم أعد المحاولة.':/network/i.test(c)?'لا يوجد اتصال بالإنترنت.':'تعذّر الدخول: '+c; }).then(function(){ g.disabled=false; }); return false; };
+  window.mhLogout=function(){ if(confirm('الخروج من قسم المهنية على هذا الجهاز؟')) au.signOut(); };
+
+  /* ---------- الإجراءات: الحقول نفسها التي تكتبها لوحة المهنية ---------- */
+  function up(c,p,msg){ if(!user||!dev[c]) return; p.updatedAt=Date.now(); return mdb.ref(ROOT+'/'+c).update(p).then(function(){ if(msg) alert(msg); },function(e){ alert('❌ تعذّر الحفظ: '+(e&&e.message||e)); }); }
+  function val(btn,id){ var b=btn&&btn.closest&&btn.closest('tr'), x=b&&b.querySelector('[data-mh="'+id+'"]'); return x?x.value:''; }
+  function sale(c,d,amt){ var r=dev[c]||{}, at=Date.now(), o={}; o['sales/'+at]={at:at,days:d,plan:saleLab(d),price:String(amt).trim()===''?prices()[String(d)]:num(amt),school:String(r.school||'').slice(0,120),principal:String(r.principal||'').slice(0,120),phone:String(r.phone||'').slice(0,40)}; return o; }
+  window.mhAct=function(btn,c){ var r=dev[c]||{}, d=+val(btn,'plan'), a=val(btn,'amt'), now=Date.now(), e=d?now+d*DAY:0;
+    if(!confirm('تفعيل '+(r.school||fmtDev(c))+'؟\nالمدة: '+planName(d)+(e?' (حتى '+fmtDate(e)+')':'')+'\nالمبلغ: '+iq(a.trim()===''?prices()[String(d)]:num(a)))) return;
+    up(c,Object.assign({status:'active',activatedAt:now,expiresAt:e,plan:planName(d)},sale(c,d,a)),'✅ تم التفعيل: '+planName(d)+'\nيتفعّل البرنامج عند الزبون تلقائياً وهو متصل بالإنترنت.'); };
+  window.mhRenew=function(btn,c){ var r=dev[c]||{}, d=+val(btn,'plan'), a=val(btn,'amt'), ex=+r.expiresAt||0, e=d?Math.max(Date.now(),ex)+d*DAY:0;
+    if(d&&!ex&&st(r)==='active'){ if(!confirm('⚠️ هذا الزبون مفعّل دائم.\nسيتحول إلى اشتراك مؤقت ينتهي في '+fmtDate(e)+'. متابعة؟')) return; }
+    else if(!confirm((d?'تمديد الاشتراك '+planName(d)+'؟\nينتهي في: '+fmtDate(e):'تحويل الاشتراك إلى دائم؟')+'\nالمبلغ: '+iq(a.trim()===''?prices()[String(d)]:num(a)))) return;
+    var p={status:'active',expiresAt:e,plan:planName(d)}; if(!ex) p.activatedAt=Date.now(); up(c,Object.assign(p,sale(c,d,a)),'✅ تم الحفظ'); };
+  window.mhStop=function(c){ var r=dev[c]||{}; if(!confirm('إلغاء تفعيل '+(r.school||fmtDev(c))+'؟\nيُقفل البرنامج عند الزبون بعد اتصاله بالإنترنت. بياناته لا تُحذف.')) return; up(c,{status:'revoked',revokedAt:Date.now(),expiresAt:0,plan:''}); };
+  window.mhDel=function(c){ var r=dev[c]||{}; if(!confirm('حذف سجل '+(r.school||fmtDev(c))+' من اللوحة نهائياً، ومعه سجل مبيعاته؟'+(r.status==='active'?'\n\n⚠️ الحذف لا يقفل البرنامج عند الزبون المفعّل. لإيقافه استعمل «إلغاء التفعيل».':''))) return; mdb.ref(ROOT+'/'+c).remove().then(function(){ if(AC&&AC.app==='m') acClose(); },function(e){ alert('❌ تعذّر الحذف: '+e.message); }); };
+  window.mhSet=function(c,f,v){ var L={school:120,principal:120,phone:40,note:300}, o={}; o[f]=String(v||'').trim().slice(0,L[f]); up(c,o); };
+  window.mhPrice=function(c,t){ var s=((dev[c]||{}).sales||{})[t]; if(!s) return; var v=prompt('مبلغ هذه العملية (دينار عراقي):',s.price||0); if(v===null) return; var o={}; o['sales/'+t+'/price']=num(v); up(c,o); };
+  window.mhPrices=function(){ var p=prices(), v=prompt('الأسعار بالدينار، بالترتيب وبينها فاصلة:\nشهر، 3 أشهر، سنة، دائم',[p['30'],p['90'],p['365'],p['0']].join(' , ')); if(v===null) return; var a=v.split(/[,،]/).map(num); ['30','90','365','0'].forEach(function(k,i){ if(a[i]) p[k]=a[i]; }); lsS(PRICES,JSON.stringify(p)); render(); };
+  window.mhPlan=function(s){ var i=s.closest('tr').querySelector('[data-mh="amt"]'); if(i&&!i.dataset.touched) i.value=prices()[s.value]; };
+  window.mhCopy=function(t,el){ try{ navigator.clipboard.writeText(t).then(function(){ var o=el.textContent; el.textContent='✅ نُسخ'; setTimeout(function(){ el.textContent=o; },1200); }); }catch(e){ prompt('انسخ:',t); } };
+
+  /* ---------- صفحة الزبون ---------- */
+  function row(r){
+    var c=r.key, k=kind(r), s=st(r), jc=J(c), w=wa(r), on=s==='active'||s==='expired', ex=+r.expiresAt||0, def=on&&!ex?0:365, pr=prices();
+    var inp=function(f,ph,x){ return '<input type="text" class="inline at-in" value="'+E(r[f]||'')+'" placeholder="'+ph+'" '+(x||'')+' onchange="mhSet('+jc+',\''+f+'\',this.value)">'; };
+    var td=function(l,h,cl){ return '<td data-label="'+l+'"'+(cl?' class="'+cl+'"':'')+'><div class="at-v">'+h+'</div></td>'; };
+    return '<tr class="'+({active:'approved',expired:'rejected',revoked:'rejected'}[s]||'pending')+'">'
+      +td('المدرسة','<div class="at-school">'+E(r.school||'مدرسة غير مسجلة بعد')+'</div><div class="at-sub">'+E([SG[r.stage]||r.stage,GN[r.gender],k.k,k.s].filter(Boolean).join(' · '))+'</div><div class="at-sub">📅 أول طلب: '+E(fmtDate(+r.createdAt))+(r.activatedAt?' · التفعيل: '+E(fmtDate(+r.activatedAt)):'')+'</div>','at-head')
+      +td('اسم المدرسة',inp('school','اسم المدرسة'))+td('اسم المدير',inp('principal','اسم المدير'))
+      +td('الموبايل',(w?'<a href="'+E(w)+'" target="_blank" rel="noopener" class="btn whatsapp small">💬 '+E(normIraqPhone(r.phone))+'</a>':'<div class="at-warn">⚠️ لا يوجد هاتف صحيح</div>')+inp('phone','07xxxxxxxxx','dir="ltr" inputmode="tel"'))
+      +td('رمز الجهاز','<span class="jd-key" onclick="mhCopy('+J(fmtDev(c))+',this)" title="اضغط للنسخ">'+E(fmtDev(c))+'</span><div class="at-sub">'+E(DT[r.deviceType]||'')+' · آخر ظهور: '+E(fmtDate(+r.lastSeenAt||+r.createdAt))+'</div>')
+      +td('الاشتراك',(on?'<span class="badge-plan">'+E(ex?(r.plan||'مؤقت'):'دائم')+'</span>'+(ex?'<div class="at-sub '+(ex<Date.now()?'at-bad':ex-Date.now()<7*DAY?'at-warn':'')+'">ينتهي: '+E(fmtDate(ex))+'</div>':''):'')
+        +'<div class="at-plan"><select class="inline" data-mh="plan" id="mhpl-'+E(c)+'" onchange="mhPlan(this)">'+PLN.map(function(p){ return '<option value="'+p[0]+'"'+(p[0]===def?' selected':'')+'>'+(on&&p[0]?'+ ':'')+p[1]+'</option>'; }).join('')+'</select><input type="text" inputmode="numeric" data-mh="amt" class="inline at-ltr at-amt" value="'+pr[String(def)]+'" oninput="this.dataset.touched=1" placeholder="المبلغ"></div>')
+      +td('ملاحظة',inp('note','ملاحظة خاصة بك'))
+      +td('الإجراءات','<div class="actions at-actions">'+(on?'<button class="btn success small" onclick="mhRenew(this,'+jc+')">🔁 تمديد / تجديد</button><button class="btn warn small" onclick="mhStop('+jc+')">⏹ إلغاء التفعيل</button>':'<button class="btn success small" onclick="mhAct(this,'+jc+')">✔ فعّل</button>'+(s==='pending'?'<button class="btn ghost small" onclick="mhStop('+jc+')">رفض</button>':''))+'<button class="btn danger small" onclick="mhDel('+jc+')">🗑 حذف</button></div>','at-act')+'</tr>';
+  }
+  AC_SRC.m=function(c){ if(!dev[c]) return null; var r=Object.assign({},dev[c],{key:c}), k=kind(r), S=sales().filter(function(s){ return s.c===c; }); return {t:r.school||r.principal||fmtDev(c),s:'المهنية · '+k.k+(k.s?' · '+k.s:''),h:'<div class="card"><div class="acct-wrap"><table class="acct-tbl"><tbody>'+row(r)+'</tbody></table></div></div>'+(S.length?'<div class="card"><h3 class="card-title">💰 عملياته <span class="count">'+S.length+'</span></h3>'+saleTable(S,1)+'</div>':'')}; };
+  function saleTable(S,one){ return '<div style="overflow:auto"><table class="mh-sale"><thead><tr><th>التاريخ</th>'+(one?'':'<th>المدرسة</th>')+'<th>المدة</th><th>المبلغ</th></tr></thead><tbody>'+S.map(function(s){ return '<tr><td>'+E(new Date(s.at).toLocaleDateString('ar-IQ'))+'</td>'+(one?'':'<td>'+E(s.school||fmtDev(s.c))+'</td>')+'<td>'+E(s.plan)+'</td><td><button class="btn ghost small" onclick="mhPrice('+J(s.c)+','+J(s.t)+')" title="اضغط لتعديل المبلغ">'+iq(s.price)+' ✏️</button></td></tr>'; }).join('')+'</tbody></table></div>'; }
+
+  /* ---------- العرض ---------- */
+  function match(r){ if(!q) return true; var t=normAr(q), d=west(q).replace(/\D/g,''), c=west(q).toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^VTS/,''); return normAr([r.school,r.principal,r.phone,r.note].join(' ')).indexOf(t)>=0||(d.length>=4&&String(r.phone||'').replace(/\D/g,'').indexOf(d.replace(/^964/,'').replace(/^0/,''))>=0)||(c.length>=3&&r.key.indexOf(c)>=0); }
+  function badges(all){ var C={all:all.length,pending:0,active:0,expired:0,revoked:0}, want=0; all.forEach(function(r){ C[st(r)]++; if(st(r)==='pending'&&r.phone) want++; }); Object.keys(C).forEach(function(k){ var b=$('mhB-'+k); if(b) b.textContent=C[k]; }); var n=document.querySelector('#appSwitch .mh-n'); if(n) n.textContent=want||''; C.want=want; return C; }
+  function render(){
+    var b=$('mhBody'); if(!b) return; if(!user) return login(); if(AC&&AC.app==='m') setTimeout(acRefresh,0);
+    if(readErr){ b.innerHTML='<div class="card"><p class="mh-err">❌ '+E(readErr)+'</p><button class="btn ghost" onclick="mhLogout()">الدخول بحساب آخر</button></div>'; return; }
+    if(!got){ b.innerHTML='<div class="card"><p class="muted">جارٍ تحميل زبائن المهنية…</p></div>'; return; }
+    var all=list().sort(function(a,z){ return ts(z)-ts(a); }), C=badges(all), S=sales(), m0=new Date(); m0.setDate(1); m0.setHours(0,0,0,0); var d0=new Date(); d0.setHours(0,0,0,0);
+    var sum=function(f){ return S.reduce(function(x,s){ return x+(s.at>=f?s.price:0); },0); }, card=function(c,i,n,l){ return '<div class="stat '+c+'"><div class="ic">'+i+'</div><div class="num">'+n+'</div><div class="lbl">'+l+'</div></div>'; };
+    $('mhStats').innerHTML=card('info','🛠️',C.all,'أجهزة المهنية')+card('warn','📞',C.want,'يريدون التفعيل')+card('ok','✅',C.active,'مفعّلة')+card('ok','♾️',all.filter(function(r){ return st(r)==='active'&&!+r.expiresAt; }).length,'مفعّل دائم')+card('trial','⌛',C.expired,'منتهية')+card('vio','⛔',C.revoked,'ملغاة');
+    if(tab==='key'){ if(!$('mhKd')) b.innerHTML=keyHtml(); return; }
+    if(tab==='sales'){ b.innerHTML='<div class="us-head">'+card('ok','📅',iq(sum(d0.getTime())),'اليوم')+card('info','🗓️',iq(sum(m0.getTime())),'هذا الشهر')+card('vio','💰',iq(sum(0)),'الإجمالي')+'</div><div class="card"><div class="toolbar"><h3 class="card-title">سجل المبيعات <span class="count">'+S.length+'</span></h3><div class="grow"></div><button class="btn ghost small" onclick="mhPrices()">⚙️ الأسعار</button></div>'+(S.length?saleTable(S):'<p class="muted">لا توجد عمليات بعد.</p>')+'</div>'; return; }
+    var L=all.filter(function(r){ return tab==='all'||st(r)===tab; }).filter(match); if(tab==='pending') L.sort(function(a,z){ return (z.phone?1:0)-(a.phone?1:0)||ts(z)-ts(a); });
+    var T={all:'كل زبائن المهنية',pending:'طلبات التفعيل',active:'المفعّلة',expired:'المنتهية',revoked:'الملغاة'};
+    b.innerHTML=(q?'<p class="srch-why">نتائج البحث عن «<b>'+E(q)+'</b>»: '+L.length+'</p>':'')+(L.length?'<div class="card"><div class="toolbar"><h3 class="card-title">'+T[tab]+' <span class="count">'+L.length+'</span></h3><div class="grow"></div><button class="btn ghost small" onclick="mhLogout()">🚪 خروج القسم</button></div><div class="ac-list">'+L.map(function(r,i){ var k=kind(r); return acStrip({app:'m',key:r.key,n:i+1,title:r.school||r.principal||fmtDev(r.key),phone:r.phone?(normIraqPhone(r.phone)||r.phone):'',c:k.c,k:k.k,s:k.s,x:q?[r.principal,fmtDev(r.key)].filter(Boolean).join(' · '):''}); }).join('')+'</div></div>':'<div class="card"><p class="muted">لا توجد سجلات.</p></div>');
+  }
+  function keyHtml(){ return '<div class="card"><h3 class="card-title">🔑 مفتاح يدوي لبرنامج المهنية</h3><p class="muted">للزبون الذي لا يملك إنترنت. المفتاح دائم ويعمل على هذا الجهاز فقط، ولا يمكن إلغاؤه من اللوحة.</p><label>رمز الجهاز<input type="text" id="mhKd" dir="ltr" placeholder="VTS-XXXX-XXXX-XXXX" maxlength="24" style="text-align:center;letter-spacing:2px;font-family:monospace;font-size:16px"></label><label>نوع المفتاح<select id="mhKt"><option value="main">تفعيل البرنامج (دائم)</option><option value="qrl">📲 ربط جهاز المدرّس</option></select></label><div style="margin-top:14px"><button class="btn primary" onclick="mhGen()">🔓 توليد المفتاح</button></div><div id="mhKo"></div></div>'; }
+  window.mhGen=function(){ var t=$('mhKt').value, d=devClean($('mhKd').value,t==='qrl'?'JDL':'VTS'); if(!d){ alert('رمز الجهاز غير صحيح. يجب أن يكون 12 حرفاً، بلا 0 و1 وO وI وL.'); return; } var k=t==='qrl'?qrl(d):vtsKey(d), n=t==='qrl'?'مفتاح «ربط جهاز المدرّس»':'مفتاح تفعيل برنامج الجدول للمدارس المهنية';
+    $('mhKo').innerHTML='<p style="margin-top:14px;font-weight:800">'+n+':</p><div class="keybox" dir="ltr">'+E(k)+'</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" onclick="mhCopy('+J(k)+',this)">📋 نسخ</button><a class="btn whatsapp" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(n+':\n'+k)+'">📱 مشاركة واتساب</a></div>'; };
+
+  /* ---------- البناء والتبديل ---------- */
+  function build(){
+    var sw=$('appSwitch'), dash=$('dashPage'); if(!sw||!dash||$('mhWrap')) return;
+    var btn=document.createElement('button'); btn.type='button'; btn.dataset.app='mahani'; btn.innerHTML='🛠️ المهنية<span class="mh-n"></span>'; sw.appendChild(btn);
+    sw.addEventListener('click',function(e){ var b=e.target.closest('button[data-app]'); if(b) setApp(b.dataset.app); });
+    var w=document.createElement('div'); w.id='mhWrap'; var t=function(k,l,c){ return '<button data-mh="'+k+'"'+(k==='all'?' class="active"':'')+'>'+l+(c?' <span class="badge '+c+'" id="mhB-'+k+'">0</span>':'')+'</button>'; };
+    w.innerHTML='<nav class="tabs jd-tabs" id="mhTabs">'+t('all','📋 الكل','info')+t('pending','📞 طلبات التفعيل','warn')+t('active','✅ المفعّلة','ok')+t('expired','⌛ المنتهية','warn')+t('revoked','⛔ الملغاة','vio')+t('sales','💰 المبيعات')+t('key','🔑 مفتاح يدوي')+'</nav><div class="srch"><span class="srch-ic">🔎</span><input type="search" id="mhSearch" autocomplete="off" placeholder="بحث: اسم المدرسة، المدير، الهاتف، رمز الجهاز…"></div><main><div class="stats" id="mhStats"></div><div id="mhBody"></div></main>';
+    dash.appendChild(w);
+    $('mhTabs').addEventListener('click',function(e){ var b=e.target.closest('button[data-mh]'); if(!b) return; tab=b.dataset.mh; $('mhTabs').querySelectorAll('button').forEach(function(x){ x.classList.toggle('active',x===b); }); if(user) $('mhBody').innerHTML=''; if(au) render(); });
+    var d=0; $('mhSearch').addEventListener('input',function(){ clearTimeout(d); var v=this.value; d=setTimeout(function(){ q=v.trim(); if(user&&got) render(); },150); });
+    if(lsG(LS_APP)==='1') btn.click(); else if(lsG(LS_IN)==='1') setTimeout(function(){ load().catch(function(){}); },2500);   /* دخل سابقاً: يظهر عدد الطلبات الجديدة على الزر */
+  }
+  function setApp(a){ var on=a==='mahani'; document.body.classList.toggle('mh-mode',on); lsS(LS_APP,on?'1':''); if(on) start(); }
+  document.addEventListener('click',function(e){ if(e.target.closest&&e.target.closest('header .hbtn.set')&&$('mhWrap')) setApp('daragat'); },true);
+  var n=0, iv=setInterval(function(){ n++; if($('appSwitch')&&$('hsWrap')){ clearInterval(iv); build(); } else if(n>1200) clearInterval(iv); },300);
 })();
 </script>
 </body>
