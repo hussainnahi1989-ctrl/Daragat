@@ -19284,7 +19284,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "2.1.13";
+  const APP_VERSION = "2.1.14";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -22520,7 +22520,7 @@ var CL = (function(){
     serving = true; dlog('cloud: host serving');
     try{ x.ref('.info/serverTimeOffset').once('value', function(s){ offset = +s.val() || 0; }); }catch(e){}
     qref = x.ref(P(S.code) + '/q');
-    qref.on('child_added', onReq, function(e){ dlog('cloud: listen error ' + (e && e.message)); stop(); });
+    var c0 = S.code; qref.on('child_added', onReq, function(e){ dlog('cloud: listen error ' + (e && e.message)); stop(); if(c0 === S.code && /permission/i.test(String(e && (e.code || '')) + ' ' + String(e && e.message))) heal(); });
     try{ pref = x.ref(P(S.code) + '/p'); pref.on('child_added', onOut, function(){}); pref.on('child_changed', onOut, function(){}); }catch(e){ pref = null; }
     bump();
   }
@@ -22571,10 +22571,33 @@ var CL = (function(){
     }
     cb && cb();
   }
+  /* 2.1.14: السيرفر رفض صندوق هذا الرمز مع أن الميزة مفعّلة على الجهاز. السبب المعتاد: الرمز مسجَّل باسم حساب سابق على الجهاز نفسه
+     (تبديل البريد أو استعادة نسخة) انتهى ربطه، ولا يمكن نقل الرمز من حساب إلى آخر. لا يُستبدل الرمز إلا بعد التأكد من ثلاثة أمور:
+     السيرفر يرفضه، وهو باسم حساب آخر، وحساب المدرسة الحالي مفعّل وساري على السيرفر. الرمز العامل لا يُمس. */
+  var healing = false, healAt = 0, deny = '';
+  function heal(){
+    if(healing || !S.ek || now() - healAt < 45000) return; var x = hold(); if(!x) return; healing = true; healAt = now();
+    var ek = S.ek, code = S.code, get = function(p){ return Promise.resolve(x.ref(p).once('value')).then(function(s){ return s ? s.val() : null; }); };
+    function say(d){ if(deny !== d){ deny = d; try{ UI.changed(); }catch(e){} } }
+    function end(){ healing = false; release(); }
+    get('osyncIdx/' + code).then(function(v){
+      if(ek !== S.ek || code !== S.code) return;
+      if(!v || !v.ek){ S.reg = ''; register(); return; }
+      if(v.ek === ek){ dlog('cloud: account refused by server'); say('acct'); return; }
+      return Promise.all([get('activation/accounts/' + ek + '/onlineSync'), get('activation/accounts/' + ek + '/onlineSyncUntil')]).then(function(a){
+        if(ek !== S.ek || code !== S.code) return; var u = typeof a[1] === 'number' ? a[1] : 0;
+        if(a[0] !== true || (u > 0 && u <= now() + offset)){ say('acct'); return; }
+        S.codes = S.codes || {}; S.codes[v.ek] = code; var mine = S.codes[ek]; S.code = (mine && mine !== code) ? mine : newCode(); S.codes[ek] = S.code;
+        S.reg = ''; S.chg = now(); VPUB = {}; deny = ''; saveS(); dlog('cloud: code belonged to another account — new code'); register();
+        try{ UI.changed(); }catch(e){} try{ if(window.__nbDevRender) window.__nbDevRender(); }catch(e){}
+        toast('🌐 صار للمدرسة رمز أونلاين جديد — اطبع باركودات المعلمين من جديد', true);
+      });
+    }).then(end, function(e){ dlog('cloud: check failed ' + (e && e.message)); end(); });
+  }
   /* فهرس الرمز ← الحساب (قواعد Firebase تسمح بالصندوق فقط لحساب مفعّلة له الميزة) */
   function register(){
     var x = hold(); if(!x){ return; }
-    Promise.resolve(x.ref('osyncIdx/' + S.code).set({ek: S.ek || '', t: TS()})).then(function(){ S.reg = S.code + '|' + S.ek; saveS(); dlog('cloud: code registered'); }, function(e){ dlog('cloud: register failed ' + (e && e.message)); }).then(release, release);
+    Promise.resolve(x.ref('osyncIdx/' + S.code).set({ek: S.ek || '', t: TS()})).then(function(){ S.reg = S.code + '|' + S.ek; saveS(); dlog('cloud: code registered'); if(!serving) setTimeout(tick, 400); }, function(e){ dlog('cloud: register failed ' + (e && e.message)); }).then(release, release);
   }
   setTimeout(function(){ if(!isTeacherPage()) tick(); }, 6000);
   window.addEventListener('online', function(){ if(!isTeacherPage()) setTimeout(tick, 2000); });
@@ -22593,7 +22616,7 @@ var CL = (function(){
     peekAck: function(code, key){ code = normCl(code); if(code.length !== 8 || !key) return Promise.resolve(null); var f = window.__nbFetch || window.fetch; return Promise.resolve(f(dbUrl() + '/' + P(code) + '/a/' + encodeURIComponent(key) + '.json', {cache: 'no-store'})).then(function(r){ return r && r.ok ? r.json() : null; }).then(function(v){ if(!v || !v.j) return null; try{ return JSON.parse(v.j); }catch(e){ return null; } }).catch(function(){ return null; }); },
     /* طلب صغير جداً: بصمة قوائم المعلم على جهاز المدرسة */
     peek: function(code, tid){ code = normCl(code); if(code.length !== 8 || !tid) return Promise.resolve(null); var f = window.__nbFetch || window.fetch; return Promise.resolve(f(dbUrl() + '/' + P(code) + '/v/' + encodeURIComponent(tid) + '.json', {cache: 'no-store'})).then(function(r){ return r && r.ok ? r.json() : null; }).catch(function(){ return null; }); },
-    info: function(){ return {on: !!S.on && !locked(), code: S.code || '', mode: S.mode || 'poll', serving: serving, lastServe: lastServe, users: users, until: S.until || 0, expired: !!S.expired}; },
+    info: function(){ return {on: !!S.on && !locked(), code: S.code || '', mode: S.mode || 'poll', serving: serving, lastServe: lastServe, users: users, until: S.until || 0, expired: !!S.expired, deny: serving ? '' : deny, chg: +S.chg || 0}; },
     isMain: function(){ try{ return !G.isGuest() && !isTeacherPage(); }catch(e){ return false; } },
     refresh: refreshFeature, tick: tick, usage: function(){ return U8; }
   };
@@ -23321,7 +23344,7 @@ var T = (function(){
       var dc = null, RF = null;
       /* 1.99.107: الربط أونلاين — أولاً إن كان آخر نجاح عبره أو لا يوجد طريق محلي، وإلا بعد فشل الواي فاي */
       async function viaCloud(){ var R = await oneShot(o); dlog('teacher: cloud ok'); return R; }
-      function cloudErr(e){ if(e && REASONS[e.code] && e.code !== 'notfound'){ var x = terr(REASONS[e.code]); x.code = e.code; return x; } var y = terr(e && e.code === 'queued' ? 'حُفظت درجاتك على الإنترنت وستصل إلى المدرسة تلقائياً عند فتح البرنامج الرئيسي — يمكنك إغلاق التطبيق.' : e && e.code === 'host-off' ? 'البرنامج الرئيسي في المدرسة مغلق الآن — درجاتك محفوظة وستصل تلقائياً عند فتحه.' : e && e.code === 'cloud-off' ? 'الربط أونلاين غير مفعّل لهذه المدرسة.' : (e && e.code === 'cloud-code' ? 'رمز المدرسة أونلاين يتكون من 8 خانات.' : 'تعذر الوصول إلى جهاز المدرسة عبر الإنترنت. تأكد أن البرنامج مفتوح عليه وأنه متصل بالإنترنت.')); y.code = (e && e.code) || 'unreach'; return y; }
+      function cloudErr(e){ if(e && REASONS[e.code] && e.code !== 'notfound'){ var x = terr(REASONS[e.code]); x.code = e.code; return x; } var y = terr(e && e.code === 'queued' ? 'حُفظت درجاتك على الإنترنت وستصل إلى المدرسة تلقائياً عند فتح البرنامج الرئيسي — يمكنك إغلاق التطبيق.' : e && e.code === 'host-off' ? 'البرنامج الرئيسي في المدرسة مغلق الآن — درجاتك محفوظة وستصل تلقائياً عند فتحه.' : e && e.code === 'cloud-off' ? 'السيرفر لا يقبل رمز المدرسة هذا: قد يكون رمزاً قديماً أو الربط أونلاين غير مفعّل. اطلب من المدير باركوداً جديداً.' : (e && e.code === 'cloud-code' ? 'رمز المدرسة أونلاين يتكون من 8 خانات.' : 'تعذر الوصول إلى جهاز المدرسة عبر الإنترنت. تأكد أن البرنامج مفتوح عليه وأنه متصل بالإنترنت.')); y.code = (e && e.code) || 'unreach'; return y; }
       if(cl && (o.cloudFirst || !nat || !o.hostId)){
         try{ return await viaCloud(); }
         catch(e){ o.__cloudCode = e && e.code; if(e && e.queued) o.__queued = e.queued; dlog('teacher: cloud failed (' + (e && (e.code || e.message)) + ')'); if(!nat || !o.hostId || (e && REASONS[e.code] && e.code !== 'notfound')) throw cloudErr(e); }
@@ -52507,6 +52530,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['2.1.14','29 كانون الأول 2026',[
+  ['🌐','الربط أونلاين لتطبيق الأستاذ','إصلاح رسالة «الربط أونلاين غير مفعّل» التي تظهر للمعلم مع أن الخدمة مفعّلة، عند تبديل حساب المدرسة على الجهاز نفسه.','تطبيق الأستاذ ← الربط أونلاين']
+ ]],
  ['2.1.13','29 كانون الأول 2026',[
   ['📅','جدول الامتحانات','الكلمات تبقى داخل خلاياها عند الطباعة، والجدول الطويل لا يصل إلى توقيع المدير، واسم اليوم يظهر كاملاً على الشاشة.','الامتحانات ← إنشاء جدول الامتحانات'],
   ['🔢','قوائم اللغة الإنجليزية','أرقام الجدول صارت إنجليزية في القوائم الامتحانية والشفوية، على الشاشة وفي الطباعة.','الامتحانات ← القوائم الامتحانية'],
@@ -59772,6 +59798,7 @@ function banner(){
     '<p class="nbdev-note" style="margin:4px 0 0">المعلم يزامن درجاته وغيابه ومهامه من أي مكان عبر الإنترنت، والربط بالواي فاي يبقى كما هو.</p></div>' +
     '<div style="text-align:center"><div class="nbdev-meta">رمز المدرسة أونلاين</div><div dir="ltr" style="font:900 24px monospace;letter-spacing:3px;color:#00695c">' + esc(C.fmt(i.code)) + '</div>' +
     '<button type="button" class="nbdev-btn gray sm" data-nbcl-copy="' + esc(C.fmt(i.code)) + '">📋 نسخ</button></div></div>' +
+    (i.deny ? '<div class="nbdev-meta" style="color:#c62828;font-weight:800;margin-top:6px">⚠️ السيرفر لا يقبل الربط أونلاين لهذا الحساب الآن، فلا يستطيع المعلمون الاتصال. راجع الإدارة للتأكد من تفعيل الخدمة وتاريخها.</div>' : (i.chg && Date.now() - i.chg < 12096e5 ? '<div class="nbdev-meta" style="color:#b45309;font-weight:800;margin-top:6px">🔁 صار للمدرسة رمز أونلاين جديد لأن الرمز السابق كان مسجّلاً باسم حساب آخر. اطبع باركودات المعلمين من جديد ليمسحها المعلمون.</div>' : '')) +
     '<ol class="nbdev-steps" style="margin-top:8px"><li>على هاتف المعلم: «ربط بالمدرسة» ← «🌐 الربط أونلاين» ← رمز المدرسة أعلاه + <b>رمز المعلم</b>.</li><li>المعلم المربوط سابقاً بالواي فاي يتحول تلقائياً للإنترنت عند ابتعاده عن المدرسة.</li><li>تعديلات المعلم تصل فوراً ما دام البرنامج مفتوحاً على هذا الجهاز ومتصلاً بالإنترنت، وتصله تحديثات المدرسة خلال دقيقة تقريباً والتطبيق مفتوح. تُرسل التغييرات فقط.</li><li>المراسلة والاتصال مع المعلم عبر واي فاي المدرسة فقط.</li></ol>' +
     '<div class="nbdev-meta">آخر مزامنة عبر الإنترنت: ' + ago(i.lastServe) + (i.serving ? ' · 🟢 متصل الآن' : '') + '</div>' + expiryLine(i) +
     '<div style="margin-top:10px;padding-top:10px;border-top:1px dashed #b2dfdb;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:200px"><b>📷 باركود الربط لكل معلم</b><div class="nbdev-meta">يوجّه المعلم كاميرا تطبيق الأستاذ على باركوده فيُربط أونلاين مباشرة، بلا كتابة رمز المدرسة ورمزه. ١٢ باركوداً في ورقة A4.</div></div><button type="button" class="nbdev-btn sm" data-nbcl-qrs="1">🖨️ طباعة باركودات المعلمين</button></div></div>';
@@ -59818,6 +59845,7 @@ document.addEventListener('click', function(e){
 function printQrs(){
   var C = window.__nbCloud, K = window.nbxKit, U = window.__UST;
   if(!C || !C.hostCode() || !K || !U){ alert('الربط أونلاين غير مفعّل على هذا الجهاز.'); return; }
+  if(C.info().deny){ alert('السيرفر لا يقبل الربط أونلاين لهذا الحساب الآن، فلن تعمل الباركودات. راجع الإدارة للتأكد من تفعيل الخدمة وتاريخها.'); return; }
   var code = C.hostCode(), list = (U.list() || []).filter(function(t){ return t && t.code; });
   if(!list.length){ alert('لا يوجد معلمون مضافون بعد في «تطبيق الأستاذ».'); return; }
   var sch = ''; try{ sch = (typeof APP !== 'undefined' && APP.school && APP.school.name) || ''; }catch(e){}
