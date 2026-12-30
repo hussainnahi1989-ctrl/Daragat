@@ -19128,7 +19128,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "2.1.16";
+  const APP_VERSION = "2.1.17";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -52199,6 +52199,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['2.1.17','30 كانون الأول 2026',[
+  ['🌐','موقع EMIS','زر جديد أعلى «الموجز العام» يفتح موقع EMIS مباشرة، ثم ترجع إلى البرنامج بإغلاق نافذته.','الموجز العام']
+ ]],
  ['2.1.16','29 كانون الأول 2026',[
   ['↕️','ترتيب الأسماء يدوياً','زر جديد داخل الشعبة: اسحب الاسم بضغطة مطوّلة، أو اضغط عليه ثم على مكانه الجديد. ينتقل الطالب بكل بياناته، ويظهر الترتيب في كل السجلات والقوائم.','التلاميذ / الطلاب ← الشعبة'],
   ['🔤','الترتيب الأبجدي','صار بطلبك فقط: يظهر تنبيه قبل الترتيب، وتختار هذه الشعبة أو كل الشعب. والاسم الجديد يبقى في آخر القائمة.','التلاميذ / الطلاب ← الشعبة ← الأدوات']
@@ -70838,6 +70841,59 @@ window.nbExemptSync=sync;
 function soon(ms){ clearTimeout(T); T=setTimeout(sync,ms); }
 if(typeof window.saveGradebook==='function') window.saveGradebook=(function(o){ return function(){ var r=o.apply(this,arguments); soon(2500); return r; }; })(window.saveGradebook);
 soon(6000);
+})();
+</script>
+<script>
+/* ===== nb-v2.1.17: زر «موقع EMIS» في الموجز العام =====
+   اختصار فقط: يفتح موقع الوزارة في نافذة مستقلة فوق البرنامج، ولا يقرأ أو يكتب أي شيء في بيانات الإدارة.
+   الزر خارج تدفق الصفحة (position:absolute) فلا يتغير مكان أو قياس أي عنصر في الموجز. */
+(function(){
+'use strict';
+if(/[?&]app=teacher/.test(location.search)||typeof window.renderDashboard!=='function') return;
+var U='https://emis.moedu.gov.iq/auth/login', R='#view-dashboard#view-dashboard#view-dashboard .nbem';
+var CSS='#view-dashboard .dashboard-top.nbem-h{position:relative}'+
+R+'{position:absolute;z-index:3;display:flex;align-items:stretch;height:32px;margin:0;border-radius:11px;overflow:hidden;direction:rtl;background:linear-gradient(120deg,#0b3d91,#1565c0 60%,#0288d1)!important;border:1.5px solid rgba(255,255,255,.55);box-shadow:0 5px 14px rgba(8,40,100,.32);box-sizing:border-box}'+
+R+' button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:7px;padding:0 12px;cursor:pointer;color:#fff!important;-webkit-text-fill-color:#fff!important;font:900 14px/1 inherit;font-family:inherit;white-space:nowrap}'+
+R+' button svg{width:17px;height:17px;flex:0 0 auto}'+R+' button b{direction:ltr;letter-spacing:.6px;color:#ffe082!important;-webkit-text-fill-color:#ffe082!important}'+
+R+' button.br{padding:0 10px;border-inline-start:1.5px solid rgba(255,255,255,.35);font-size:12px}'+
+R+'.s{height:28px}'+R+'.s button{padding:0 11px;font-size:13.5px}'+R+'.s button.br{padding:0 9px}'+R+'.s button.br span{display:none}'+
+R+' button:hover{background:rgba(255,255,255,.14)}'+R+' button:active{background:rgba(255,255,255,.26)}'+R+' button:focus-visible{outline:2px solid #ffe082;outline-offset:-3px}'+
+'@media print{.nbem{display:none!important}}';
+var GLOBE='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.600 6 3.600 9s-.6 6-3.600 9c-3-3-3.600-6-3.600-9s.6-6 3.600-9z"/></svg>';
+function inApp(){ try{ return !!window.AndroidDaragat; }catch(e){ return false; } }
+window.nbOpenEmis=function(){
+  if(navigator.onLine===false){ alert('موقع EMIS يحتاج اتصالاً بالإنترنت.'); return; }
+  var w=null; try{ w=window.open(U,'_blank'); if(w) w.opener=null; }catch(e){}
+};
+window.nbOpenEmisBrowser=function(){ if(typeof window.nbOpenExternalBrowser==='function') window.nbOpenExternalBrowser(U,window.nbOpenEmis); else window.nbOpenEmis(); };
+/* المكان: مع الأزرار السريعة (الشاشات العريضة) فوق عنوان «الموجز العام»، وبدونها بجانب العنوان. لا يتغير مكان أي عنصر آخر */
+function place(){
+  try{
+    var top=document.querySelector('#view-dashboard .dashboard-top'), b=top&&top.querySelector(':scope>.nbem'), h=top&&top.querySelector('h1'); if(!b||!h||!top.getClientRects().length) return;
+    var q=top.querySelector('.nbq'), wide=!!(q&&q.getClientRects().length); b.classList.toggle('s',wide); h.style.transform='';
+    var t=top.getBoundingClientRect(), k=top.offsetWidth?t.width/top.offsetWidth:1, rg=document.createRange(); rg.selectNodeContents(h); var x=rg.getBoundingClientRect(), up=top.previousElementSibling;
+    var ub=up&&up.classList.contains("nbxc")&&up.getClientRects().length?up.getBoundingClientRect().bottom:1e9, roof=ub<=t.top+2?ub:top.parentElement.getBoundingClientRect().top, H=b.offsetHeight*k, y, r;
+    if(wide){ var ink=x.top+x.height*.14, room=ink-roof, down=Math.max(0,Math.min(H+7*k-room,t.bottom+3*k-(x.bottom-x.height*.1))); if(down>.5) h.style.transform='translateY('+(down/k).toFixed(1)+'px)';
+      y=Math.max(roof+3*k,ink+down-H-4*k); r=t.right-x.right; }
+    else { if(x.left-14*k-b.getBoundingClientRect().width<t.left+4){ b.classList.add('s'); H=b.offsetHeight*k; } y=x.top+(x.height-H)/2; r=t.right-x.left+14*k; }
+    b.style.top=((y-t.top)/k-top.clientTop).toFixed(1)+'px'; b.style.right=(r/k-top.clientLeft).toFixed(1)+'px';
+  }catch(e){}
+}
+function put(){
+  try{
+    var top=document.querySelector('#view-dashboard .dashboard-top'); if(!top) return;
+    if(!top.querySelector(':scope>.nbem')){
+      if(!document.getElementById('nbemCss')){ var c=document.createElement('style'); c.id='nbemCss'; c.textContent=CSS; document.head.appendChild(c); }
+      var d=document.createElement('div'); d.className='nbem no-print'; d.innerHTML='<button type="button" title="فتح موقع EMIS" onclick="nbOpenEmis()">'+GLOBE+'<span>موقع</span><b>EMIS</b></button>'+(inApp()?'<button type="button" class="br" title="فتح موقع EMIS في متصفح الجهاز (لرفع الملفات وتنزيلها)" onclick="nbOpenEmisBrowser()"><span>في المتصفح</span>↗</button>':'');
+      top.classList.add('nbem-h'); top.appendChild(d);
+    }
+    place();
+  }catch(e){}
+}
+window.renderDashboard=(function(o){ return function(){ var r=o.apply(this,arguments); put(); setTimeout(put,120); setTimeout(place,500); return r; }; })(window.renderDashboard);
+try{ renderDashboard=window.renderDashboard; }catch(e){}
+window.addEventListener('resize',function(){ setTimeout(place,60); setTimeout(place,320); });
+setTimeout(put,700); setInterval(function(){ var v=document.getElementById('view-dashboard'); if(v&&v.getClientRects().length) put(); },1500);
 })();
 </script>
 </body>
