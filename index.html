@@ -19208,7 +19208,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "2.1.31";
+  const APP_VERSION = "2.1.32";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -22224,13 +22224,21 @@ var CL = (function(){
   function P(code){ return 'osync/' + code; }
   function cerr(code, msg){ var e = new Error(msg || code); e.code = code; return e; }
 
+  /* 2.1.32: ضغط رد المدرسة (قوائم المعلم) قبل مروره بالسيرفر. الهاتف يعلن قدرته على الفك (z:1)، ولا يُضغط شيء لهاتف لم يعلنها،
+     والجهاز غير المحدَّث يتجاهل العلامة ويرد كالسابق. المحتوى نفسه بعد الفك حرفياً. */
+  var NOZ = false;
+  function zCan(){ try{ return !NOZ && typeof CompressionStream === 'function' && typeof DecompressionStream === 'function' && typeof Response === 'function' && !!Blob.prototype.stream; }catch(e){ return false; } }
+  async function zip(t){ var b = new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()), o = ''; for(var i = 0; i < b.length; i += 24576) o += String.fromCharCode.apply(null, b.subarray(i, i + 24576)); return btoa(o); }
+  async function unzip(t){ var o = atob(t), b = new Uint8Array(o.length); for(var i = 0; i < o.length; i++) b[i] = o.charCodeAt(i); return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+  async function packResp(rs, req){ if(!req || req.op !== 'tsync' || req.z !== 1 || rs.length < 1500 || !zCan()) return rs; try{ var g = JSON.stringify({ok: 1, gz: await zip(rs)}); return g.length < rs.length ? g : rs; }catch(e){ return rs; } }
   /* ---------- جهة تطبيق الأستاذ: طلب واحد عبر صندوق البريد ---------- */
   function call(code, obj, pass, ms){
     return new Promise(function(res, rej){
       var x = dbi(); if(!x) return rej(cerr('unreach', 'no-firebase'));
-      var id = rid(16), qr = x.ref(P(code) + '/q/' + id), rr = x.ref(P(code) + '/r/' + id), done = false;
+      var id = rid(16), qr = x.ref(P(code) + '/q/' + id), rr = x.ref(P(code) + '/r/' + id), done = false, gzd = false;
+      if(obj && obj.op === 'tsync' && zCan()) obj = Object.assign({}, obj, {z: 1});
       var wrote = false, to = setTimeout(function(){ fin(null, cerr(wrote ? 'host-off' : 'unreach', 'timeout')); }, ms || 20000);   /* 1.99.118: وصل الطلب ولم يرد جهاز المدرسة = البرنامج الرئيسي مغلق */
-      function h(s){ var v = s && s.val(); if(v == null) return; var o = null; try{ o = typeof v === 'string' ? JSON.parse(v) : v; }catch(e){} fin(o, o ? null : cerr('unreach', 'bad')); }
+      function h(s){ var v = s && s.val(); if(v == null) return; var o = null; try{ o = typeof v === 'string' ? JSON.parse(v) : v; }catch(e){} if(o && typeof o.gz === 'string'){ if(gzd) return; gzd = true; unzip(o.gz).then(function(t){ fin(JSON.parse(t), null); }).catch(function(){ NOZ = true; fin(null, cerr('unreach', 'gz')); }); return; } fin(o, o ? null : cerr('unreach', 'bad')); }
       function fin(v, e){ if(done) return; done = true; clearTimeout(to); try{ rr.off('value', h); }catch(x2){} if(e){ try{ qr.remove(); }catch(x3){} rej(e); } else { var rmp = null; try{ rmp = rr.remove(); }catch(x4){} if(v && typeof v === 'object'){ try{ Object.defineProperty(v, '__rm', {value: rmp}); }catch(x5){} } res(v); } }
       rr.on('value', h, function(e){ fin(null, cerr(/permission/i.test(String(e && (e.code || e.message))) ? 'cloud-off' : 'unreach', String(e && e.message))); });
       Promise.resolve(qr.set({o: JSON.stringify(obj), p: pass ? String(pass) : '', t: TS()})).then(function(){ wrote = true; }, function(e){ fin(null, cerr(/permission/i.test(String(e && (e.code || e.message))) ? 'cloud-off' : 'unreach', String(e && e.message))); });
@@ -22315,7 +22323,9 @@ var CL = (function(){
     try{ pr = Promise.resolve((o && o.op === 'tatt') ? (window.nbAttHost ? window.nbAttHost(o, H.attWho) : {ok: 0, err: 'cloud-off'}) : (o && (o.op === 'tsync' || o.op === 'tmsg')) ? H.cloudTeacher(o) : rlyHost(o, v.p || '')); }   /* 1.99.185: tatt = حضور الملاك بالباركود */catch(e){ pr = Promise.resolve({ok: 0, err: String(e && e.message || e)}); }
     var code0 = S.code;
     pr.then(null, function(e){ return {ok: 0, err: String(e && e.message || e)}; }).then(function(resp){
-      var rs = JSON.stringify(resp); try{ db.ref(P(code0) + '/r/' + key).set(rs); }catch(e){}
+      return packResp(JSON.stringify(resp), o);
+    }).then(function(rs){
+      try{ db.ref(P(code0) + '/r/' + key).set(rs); }catch(e){}
       uAdd(rs);
       lastServe = now();
     });
@@ -22423,7 +22433,7 @@ var CL = (function(){
   return {
     open: open, norm: normCl, fmt: fmt,
     /* طلب واحد ورد واحد (المزامنة المقتصدة) */
-    ask: function(code, obj, ms){ code = normCl(code); if(code.length !== 8) return Promise.reject(cerr('cloud-code')); if(!hold()) return Promise.reject(cerr('unreach', 'no-firebase')); var fast = !!(obj && obj.op === 'tatt'); var rel = function(v){ if(fast) releaseNow(v && v.__rm); else release(); return v; }; return call(code, obj, '', ms || 25000).then(rel, function(e){ release(); throw e; }); },   /* 1.99.187 */
+    ask: function(code, obj, ms){ code = normCl(code); if(code.length !== 8) return Promise.reject(cerr('cloud-code')); if(!hold()) return Promise.reject(cerr('unreach', 'no-firebase')); var fast = !!(obj && obj.op === 'tatt'); var rel = function(v){ if(fast) releaseNow(v && v.__rm); else release(); return v; }; return call(code, obj, '', ms || 25000).then(null, function(e){ if(e && e.message === 'gz') return call(code, obj, '', ms || 25000); throw e; }).then(rel, function(e){ release(); throw e; }); },   /* 1.99.187 */
     hostCode: function(){ return hostOn() ? S.code : null; },
     /* 1.99.119: صندوق الإرسال المحفوظ لتطبيق الأستاذ */
     okey: function(id){ return String(id || '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 60) || 'x'; },
@@ -22757,6 +22767,12 @@ var H = (function(){
   }
   /* 1.99.108: مزامنة تطبيق الأستاذ عبر الإنترنت بطلب واحد ورد واحد — نفس قواعد الثقة والقبول في الربط بالواي فاي */
   var CPK = {};   /* آخر قوائم أُرسلت لكل جهاز معلم (في الذاكرة) لإرسال التغييرات فقط */
+  /* 2.1.32: تُحفظ أيضاً على جهاز المدرسة نفسه، فلا تُرسل القوائم كاملة من جديد بعد كل إغلاق وفتح للبرنامج. ضياعها أو تعذرها = إرسال كامل كالسابق */
+  var CPD = null;
+  function cpDb(){ if(!CPD) CPD = new Promise(function(res){ try{ var q = indexedDB.open('daragat_osync_pkg_v1', 1); q.onupgradeneeded = function(){ q.result.createObjectStore('k'); }; q.onsuccess = function(){ res(q.result); }; q.onerror = q.onblocked = function(){ res(null); }; }catch(e){ res(null); } }); return CPD; }
+  function cpGet(id){ return Promise.race([cpDb().then(function(d){ return d ? new Promise(function(res){ try{ var q = d.transaction('k').objectStore('k').get(id); q.onsuccess = function(){ var v = q.result; res(v && v.h && v.c ? {h: v.h, c: JSON.parse(v.c)} : null); }; q.onerror = function(){ res(null); }; }catch(e){ res(null); } }) : null; }), new Promise(function(res){ setTimeout(function(){ res(null); }, 2500); })]).catch(function(){ return null; }); }
+  function cpPut(id, h, c){ cpDb().then(function(d){ if(!d) return; try{ var st = d.transaction('k', 'readwrite').objectStore('k'); st.put({h: h, c: JSON.stringify(c), at: now()}, id);
+    var L = [], q = st.openCursor(); q.onsuccess = function(){ var x = q.result; if(x){ L.push([x.key, (x.value && x.value.at) || 0]); x.continue(); return; } L.sort(function(a, b){ return b[1] - a[1]; }).forEach(function(y, i){ if(i >= 60 || now() - y[1] > 60 * 864e5) st.delete(y[0]); }); }; }catch(e){} }); }
   function pkgCore(p){ var c = {}; Object.keys(p || {}).forEach(function(k){ if(k !== 'at') c[k] = p[k]; }); return c; }
   /* 1.99.109: المرفقات عبر الإنترنت — الصغيرة (صور مضغوطة وبصمات صوتية وملفات حتى ~1 م.ب) تمر، والكبيرة تنتظر واي فاي المدرسة
      (تبقى «مُرسلة» وتُعاد تلقائياً عند الاتصال المحلي)، ولا يتجاوز الرد الواحد 4 م.ب — حد Firebase للقيمة الواحدة 10 م.ب */
@@ -22793,12 +22809,13 @@ var H = (function(){
       try{ doRefresh(); }catch(e){}
     }
     /* القوائم: «لا جديد» إن لم تتغير، أو التغييرات فقط، أو كاملة أول مرة */
+    if(o.h && !CPK[id]){ var old = await cpGet(id); if(old && !CPK[id]) CPK[id] = old; }
     var pkg = U.buildPackage(tid), c0 = pkgCore(pkg), h = Core.hashOf(c0), prev = CPK[id];
     res.h = h; res.at = pkg.at;
     if(o.h && o.h === h) res.same = 1;
     else if(o.h && prev && prev.h === o.h){ var ops = Core.diff(prev.c, c0); if(JSON.stringify(ops).length < JSON.stringify(c0).length * 0.7){ res.delta = ops; res.base = o.h; } else res.pkg = pkg; }
     else res.pkg = pkg;
-    CPK[id] = {h: h, c: c0};
+    CPK[id] = {h: h, c: c0}; if(!prev || prev.h !== h) cpPut(id, h, c0);
     res.msgs = [];   /* 1.99.110: المراسلة عبر واي فاي المدرسة فقط */
     t.lastCloud = now();
     emit();
@@ -52728,6 +52745,9 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['2.1.32','31 كانون الأول 2026',[
+  ['📶','مزامنة أونلاين أخف وأسرع','بيانات تطبيق الأستاذ وهاتف المدير تمر مضغوطة، وتُرسل التغييرات فقط حتى بعد إعادة فتح البرنامج. حدّث هواتف المعلمين أيضاً لتستفيد منها.','تطبيق الأستاذ']
+ ]],
  ['2.1.31','31 كانون الأول 2026',[
   ['📇','جدول بيانات الطلاب أوضح','التسلسل والأرقام والكتابة أكبر، وحقل الاسم الثابت مميز بلونه، والجدول ثابت عند التمرير.','بيانات الطلاب'],
   ['⚡','دخول أسرع إلى الأقسام','الموجز العام وقوائم الشعب تفتح أسرع.','']
