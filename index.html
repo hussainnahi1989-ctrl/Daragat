@@ -9392,7 +9392,7 @@ function renderStudentsView(){
       '<button type="button" class="nb195-paste" onclick="openStudentPasteCard()" title="لصق جدول من وورد أو إكسل أو أي جدول">📋 لصق من وورد</button>' +
       '<button type="button" onclick="openStudentToolsCard()">🧰 الأدوات</button>' +
     '</div>' +
-    '<div style="overflow-x:auto;padding-bottom:4px"><table class="students-table">' +
+    '<div class="nbst-w" style="overflow-x:auto;padding-bottom:4px"><table class="students-table nbst">' +
       '<thead><tr><th>#</th><th>اسم الطالب</th><th>اللقب</th><th>رقم القيد</th><th>اسم الأم</th><th>المواليد</th><th>هاتف ولي الأمر</th><th>الحالة</th><th>مسقط الرأس</th><th>رقم البطاقة الوطنية</th><th>رقم الوثيقة</th><th>الرعاية</th><th>العمر</th><th>النتيجة</th><th>الأدوات</th></tr></thead>' +
       '<tbody id="studentsBody"></tbody>' +
     '</table></div>' +
@@ -11025,15 +11025,22 @@ function backupImportStudentsExcel(input){
   };
   reader.readAsArrayBuffer(file);
 }
+/* 2.1.31: العودة إلى الموجز العام تعرضه فوراً كما كان، ثم يُعاد بناؤه بأحدث الأرقام بعد أول رسم. إن تغيّرت المدرسة أو المرحلة أو المظهر يُبنى قبل العرض كالسابق */
+var NB_DASH_SIG='';
+function nbDashSig(){ try{ var h=document.documentElement, S=APP.school; return [currentStage(),S.name,String(S.logo||'').length,h.classList.contains('nbx-lock'),h.getAttribute('data-ui-skin'),h.getAttribute('data-app-font'),document.body.classList.contains('theme-dark'),typeof authRole==='function'?authRole():'',innerWidth,new Date().toDateString()].join('|'); }catch(e){ return ''; } }
+function nbDashQuick(){ try{ var v=document.getElementById('view-dashboard'), g=nbDashSig(); return !!(g&&g===NB_DASH_SIG&&v&&!v.getClientRects().length&&v.querySelector('.dashboard-main > .nbd')); }catch(e){ return false; } }
 function goDashboard(){
   window.DASH_SHOW_REPORTS=false;
   if(typeof authRole==='function'&&authRole()==='teacher'){ openTeacherHome(); return; }
   if(typeof authRole==='function'&&authRole()==='student'){ openStudentHome(); return; }
   if(!APP.school.stage){ renderStageView(true); navigateTo('view-stage'); return; }
   if(!APP.school.name){ renderSettingsView(true); navigateTo('view-settings'); return; }
-  renderDashboard();
+  const quick=nbDashQuick();
+  if(!quick) window.renderDashboard();
   appStack = [{id:'view-dashboard',meta:{}}];
   showView('view-dashboard');
+  if(!quick) NB_DASH_SIG=nbDashSig();
+  else requestAnimationFrame(function(){ requestAnimationFrame(function(){ setTimeout(function(){ try{ var v=document.getElementById('view-dashboard'); if(!v||!v.getClientRects().length){ NB_DASH_SIG=''; return; } var y=window.scrollY; window.renderDashboard(); if(window.scrollY!==y) window.scrollTo(0,y); NB_DASH_SIG=nbDashSig(); }catch(e){ NB_DASH_SIG=''; } },120); }); });
   try{ history.pushState({app:1,dashboard:1},''); }catch(e){}
 }
 
@@ -19201,7 +19208,7 @@ if(document.readyState==='loading'){
 <!-- ===== AUTO UPDATE NOTIFICATION (small icon in topbar) ===== -->
 <script>
 (function(){
-  const APP_VERSION = "2.1.30";
+  const APP_VERSION = "2.1.31";
   try{ window.__nbAppVersion=APP_VERSION; }catch(e){}
   const CHECK_EVERY_MINUTES = 30;
   const LS_ACCEPTED = "daragat_accepted_version";
@@ -45532,7 +45539,7 @@ var DCSS='.dashboard-top .nbq{display:flex;gap:12px;align-items:center;flex-wrap
  '.nbclock{display:flex!important;align-items:baseline;justify-content:center;gap:2px;position:absolute!important;left:0;right:0;bottom:calc(100% + 8px);margin:0!important;border-radius:14px;padding:8px 12px!important;text-align:center;direction:ltr;font-variant-numeric:tabular-nums;line-height:1;white-space:nowrap;min-width:max-content}'+
  '.nbclock .t{font-size:30px;font-weight:900;letter-spacing:1px;font-family:"Segoe UI",Tahoma,Arial,sans-serif}'+
  '.nbclock .s{font-size:16px;font-weight:800;opacity:.65;margin-inline-start:4px}.nbclock .ap{font-size:13px;font-weight:900;opacity:.75;margin-inline-start:6px}'+
- '.nbclock .col{animation:nbBlink 1s steps(2,start) infinite}@keyframes nbBlink{to{visibility:hidden}}'+
+ '.nbclock .col{animation:nbBlink 1s steps(2,start) infinite}@keyframes nbBlink{to{opacity:0}}'+
  '.dashboard-top .dashboard-date.nbhasclock.nbclk-low{align-self:flex-end}'+
  '.dashboard-top .dashboard-date.nbhasclock.nbclk-inline{display:flex;align-items:center;gap:10px}'+
  '.nbclk-inline .nbclock{position:static!important;flex:0 0 auto;padding:6px 10px!important;order:-1}.nbclk-inline .nbclock .t{font-size:22px}.nbclk-inline .nbclock .s{font-size:12px}'+
@@ -45610,13 +45617,16 @@ function quickBad(top,q){
     if([].some.call(tx.children,function(c){ return c.getClientRects().length&&getComputedStyle(c).whiteSpace==='nowrap'&&c.scrollWidth>c.clientWidth+1; })) return true; }
   return false;
 }
+var QC={};
+function quickKey(top,q){ try{ var d=top.querySelector('.dashboard-date'), h=document.documentElement, dt=d&&d.querySelector('.nbdt'); return [q.className.replace(/\bm-\S+/g,'').trim(),Math.round(top.getBoundingClientRect().width),Math.round(top.__nbqH0||0),h.getAttribute('data-app-font')||'',h.getAttribute('data-ui-skin')||'',!!dt,d?d.className:'',(top.firstElementChild||{}).textContent||'',q.textContent.length,innerWidth].join('|'); }catch(e){ return ''; } }
 function fitQuick(){
   try{
     var top=document.querySelector('#view-dashboard .dashboard-top'), q=top&&top.querySelector('.nbq'); if(!q||!top.getClientRects().length) return;
     var modes=q.classList.contains('n4')?['m-full','m-grid4','m-grid4 m-s','m-tight','m-tight2','m-row3','m-row3 m-noic','m-compact','m-icon','m-line']:q.classList.contains('n3')?['m-full','m-stack3','m-stack3 m-s','m-tight','m-tight2','m-row3','m-row3 m-noic','m-compact','m-icon','m-line']:['m-full','m-stack','m-tight','m-tight2','m-compact','m-icon','m-line'];
     var clear=function(){ modes.forEach(function(m){ m.split(' ').forEach(function(c){ q.classList.remove(c); }); }); top.classList.remove('nbq-ln'); }; clear();
     if(getComputedStyle(q).display==='none') return;
-    for(var i=0;i<modes.length;i++){ clear(); modes[i].split(' ').forEach(function(c){ q.classList.add(c); }); var ln=modes[i]==='m-line'; top.classList.toggle('nbq-ln',ln); if(ln||!quickBad(top,q)) return; }
+    var ck=quickKey(top,q), cm=ck&&QC[ck]; if(cm){ cm.split(' ').forEach(function(c){ q.classList.add(c); }); top.classList.toggle('nbq-ln',cm==='m-line'); if(cm==='m-line'||!quickBad(top,q)) return; delete QC[ck]; clear(); }
+    for(var i=0;i<modes.length;i++){ clear(); modes[i].split(' ').forEach(function(c){ q.classList.add(c); }); var ln=modes[i]==='m-line'; top.classList.toggle('nbq-ln',ln); if(ln||!quickBad(top,q)){ if(ck) QC[ck]=modes[i]; return; } }
   }catch(e){ try{ q.classList.add('m-icon'); }catch(x){} }
 }
 /* حذف عبارة الوصف تحت «الموجز العام» مع إبقاء ارتفاع الترويسة كما كان تماماً */
@@ -45624,8 +45634,8 @@ function baseH(top){ top.classList.remove('nbq-nop'); top.style.minHeight=''; va
 function refitQuick(){ var top=document.querySelector('#view-dashboard .dashboard-top'), q=top&&top.querySelector('.nbq'); if(!q||!top.getClientRects().length) return; q.remove(); top.__nbqH0=baseH(top); top.insertBefore(q,top.querySelector('.dashboard-date')); fitQuick(); top.__nbqW=Math.round(top.getBoundingClientRect().width); }
 window.addEventListener('resize',function(){ setTimeout(refitQuick,150); }); window.addEventListener('nb-date',function(){ try{ placeClock(); refitQuick(); }catch(e){} });
 /* عند ظهور الموجز بعد أن كان مخفياً، أو تغيّر عرضه */
-setInterval(function(){ try{ var top=document.querySelector('#view-dashboard .dashboard-top'); if(!top||!top.querySelector('.nbq')) return; var w=Math.round(top.getBoundingClientRect().width), q=top.querySelector('.nbq'); if(w&&(w!==top.__nbqW||(getComputedStyle(q).display!=='none'&&quickBad(top,q)))) refitQuick(); }catch(e){} },1200);
-try{ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ setTimeout(refitQuick,60); }); new MutationObserver(function(){ setTimeout(refitQuick,60); setTimeout(refitQuick,400); }).observe(document.documentElement,{attributes:true,attributeFilter:['data-app-font']}); }catch(e){}
+setInterval(function(){ try{ var top=document.querySelector('#view-dashboard .dashboard-top'); if(!top||!top.querySelector('.nbq')) return; var w=Math.round(top.getBoundingClientRect().width), q=top.querySelector('.nbq'); if(w&&(w!==top.__nbqW||(getComputedStyle(q).display!=='none'&&quickBad(top,q)))){ if(w===top.__nbqW) QC={}; refitQuick(); } }catch(e){} },1200);
+try{ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ QC={}; setTimeout(refitQuick,60); }); new MutationObserver(function(){ setTimeout(refitQuick,60); setTimeout(refitQuick,400); }).observe(document.documentElement,{attributes:true,attributeFilter:['data-app-font']}); }catch(e){}
 ['renderDashboard'].forEach(function(k){
   if(typeof window[k]!=='function') return;
   window[k]=(function(orig){ return function(){ var r=orig.apply(this,arguments); setTimeout(function(){ try{ decorateDash(); }catch(e){} },80); return r; }; })(window[k]);
@@ -52169,7 +52179,7 @@ function topbar(){
     window.addEventListener('scroll',function(){ pop.classList.remove('open'); },true); window.addEventListener('resize',function(){ pop.classList.remove('open'); });
     pop.addEventListener('click',function(e){ if(e.target.closest('button,a')) setTimeout(function(){ pop.classList.remove('open'); },0); });
     document.addEventListener('click',function(e){ if(!w.contains(e.target)&&!pop.contains(e.target)) pop.classList.remove('open'); },true);
-    new MutationObserver(function(ms){ if(ms.some(function(m){ return m.type==='childList'; })) setTimeout(topbar,0); else state(); }).observe(pop,{childList:true,attributes:true,subtree:true,attributeFilter:['style','hidden','class']});
+    new MutationObserver(function(ms){ if(ms.some(function(m){ return m.type==='childList'; })) setTimeout(topbar,0); else if(!stR){ stR=1; requestAnimationFrame(function(){ setTimeout(function(){ stR=0; state(); },0); }); } }).observe(pop,{childList:true,attributes:true,subtree:true,attributeFilter:['style','hidden','class']});
   }
   var pop2=document.getElementById('nb172Pop');
   [['btnAppUpdate','تحديث التطبيق','↻'],['btnAttachmentTop','الأجهزة الملحقة','🔗'],['btnWifi','المزامنة','📡'],['.apps-mini-link','تطبيقاتي','📱'],['btnFacebook','صفحة فيسبوك','📘']].forEach(function(x){
@@ -52178,6 +52188,7 @@ function topbar(){
   });
   state();
 }
+var stR=0;   /* 2.1.31: القراءة بعد الرسم لا قبله (كانت تجبر الصفحة على إعادة القياس) */
 function vis(el){ if(!el||el.hidden) return false; var cs=getComputedStyle(el); return cs.display!=='none'&&cs.visibility!=='hidden'; }
 function state(){
   var pop=document.getElementById('nb172Pop'), more=document.getElementById('nb172More'); if(!pop||!more) return;
@@ -52717,6 +52728,10 @@ function addGroup(){
 if(window.__nb175) return; window.__nb175=1;
 var SEEN='nbWhatsNewSeen';
 var CH=[
+ ['2.1.31','31 كانون الأول 2026',[
+  ['📇','جدول بيانات الطلاب أوضح','التسلسل والأرقام والكتابة أكبر، وحقل الاسم الثابت مميز بلونه، والجدول ثابت عند التمرير.','بيانات الطلاب'],
+  ['⚡','دخول أسرع إلى الأقسام','الموجز العام وقوائم الشعب تفتح أسرع.','']
+ ]],
  ['2.1.30','31 كانون الأول 2026',[
   ['📋','تقرير قبل استيراد جدول EMIS','عند الضغط على «إضافة وحفظ» يظهر تقرير مفصل: من سيُضاف، ومن تُحدَّث بياناته فقط وما الذي يتغير، ومن لن يُضاف وسببه، وأعداد الشعب قبل وبعد. لا يُحفظ شيء إلا بعد «موافق».','بيانات الطلاب ← استيراد جدول EMIS']
  ]],
@@ -56473,7 +56488,7 @@ var SCSS='#view-students table.students-table td.student-display-name,#view-stud
  '#view-students .nb192-sx::-webkit-scrollbar{height:14px;width:12px}#view-students .nb192-sx::-webkit-scrollbar-thumb{background:rgba(100,116,139,.55);border-radius:8px;border:3px solid transparent;background-clip:padding-box}#view-students .nb192-sx::-webkit-scrollbar-track{background:rgba(148,163,184,.15)}';
 function bgOf(el){ while(el&&el.nodeType===1){ var c=getComputedStyle(el).backgroundColor; if(c&&c!=='transparent'&&!/rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)/.test(c)){ if(/rgba/.test(c)) c=c.replace(/,\s*[\d.]+\)$/,',1)'); return c; } el=el.parentElement; } return document.documentElement.getAttribute('data-ui-skin')&&/night/.test(document.documentElement.getAttribute('data-ui-skin'))?'#1b2430':'#ffffff'; }
 function stickStudents(){
-  var t=document.querySelector('#view-students table.students-table'); if(!t) return; var w=t.parentElement; if(!w) return;
+  var t=document.querySelector('#view-students table.students-table'); if(!t) return; var w=t.parentElement; if(!w||t.classList.contains('nbst')) return;   /* 2.1.31: التثبيت بالأنماط */
   if(!document.getElementById('nb192sCss')){ var s=document.createElement('style'); s.id='nb192sCss'; s.textContent=SCSS; document.head.appendChild(s); }
   var wide=window.innerWidth>=700;
   if(!wide){ w.classList.remove('nb192-sx'); w.style.maxHeight=''; [].forEach.call(t.querySelectorAll('.nb192-fx'),function(c){ c.classList.remove('nb192-fx','nb192-last'); c.style.right=''; c.style.background=''; }); return; }
@@ -57964,7 +57979,7 @@ function apply(t){
     c.classList.toggle('nb208-l',!!(p.f&&p.l));
   });
 }
-function targets(){ return [].slice.call(document.querySelectorAll('#view-students table.students-table, #gbTableHost table.gradebook-table, .levels-record-block .levels-table-scroll > table.levels-table, .nb159 .wr > table.t')); }
+function targets(){ return [].slice.call(document.querySelectorAll('#view-students table.students-table:not(.nbst), #gbTableHost table.gradebook-table, .levels-record-block .levels-table-scroll > table.levels-table, .nb159 .wr > table.t')); }
 var busy=false;
 function pass(){ if(busy) return; busy=true; try{ targets().forEach(function(t){ try{ apply(t); }catch(e){ try{console.warn('nb208',e);}catch(_){} } }); }finally{ busy=false; } }
 var pT=0; function soon(ms){ clearTimeout(pT); pT=setTimeout(pass,ms||220); }
@@ -66863,7 +66878,7 @@ setTimeout(function(){ try{ addTile(); }catch(e){} },300);
     +each(':not(.active)::after')+'{content:"✦";position:absolute;left:11px;top:50%;width:auto;height:auto;margin:0;transform:translateY(-50%);'
       +'background:none!important;box-shadow:none!important;border-radius:0;font-size:13px;line-height:1;color:#ffd54f;'
       +'text-shadow:0 0 8px rgba(255,213,79,.9);animation:nbExTw204 2.2s ease-in-out infinite;pointer-events:none}'
-    +'@keyframes nbExSweep204{0%,62%{left:-55%}100%{left:125%}}'
+    +'@keyframes nbExSweep204{0%,62%{transform:translateX(0) skewX(-22deg)}100%{transform:translateX(473.7%) skewX(-22deg)}}'
     +'@keyframes nbExHalo204{0%,100%{box-shadow:0 0 0 2px rgba(255,224,130,.45),0 4px 12px rgba(200,134,13,.5)}50%{box-shadow:0 0 0 5px rgba(255,224,130,.12),0 4px 16px rgba(200,134,13,.65)}}'
     +'@keyframes nbExTw204{0%,100%{opacity:.45;transform:translateY(-50%) scale(.8)}50%{opacity:1;transform:translateY(-50%) scale(1.15)}}'
     +'@media (prefers-reduced-motion:reduce){'+each('::before')+','+each(' .dni')+','+each('>span:first-child')+','+each(':not(.active)::after')+'{animation:none!important}}'
@@ -71876,8 +71891,8 @@ function snow(){ var sb=document.getElementById('dashboardSidebar'); if(!sb) ret
   n.style.setProperty('margin-top','-'+p.paddingTop,'important'); n.style.setProperty('margin-bottom',p.paddingTop,'important'); }
 /* اليوم في سطر والتاريخ تحته */
 function date(){ var d=document.querySelector('#view-dashboard .dashboard-date.nbhasclock'); if(!d||d.querySelector('.nbdt')) return; var t=[].filter.call(d.childNodes,function(n){ return n.nodeType===3&&n.textContent.trim(); })[0]; if(!t) return; var x=t.textContent.trim().split(/\s*[،,]\s*/), s=document.createElement('span'); s.className='nbdt'; var b=document.createElement('b'), e=document.createElement('em'); if(x.length>1){ b.textContent=x.shift(); e.textContent=x.join('، '); s.appendChild(b); s.appendChild(e); } else { e.textContent=x[0]; s.appendChild(e); } d.replaceChild(s,t); try{ window.dispatchEvent(new Event('nb-date')); }catch(z){} }
-function all(){ try{ css(); snow(); card(); date(); }catch(e){} }
-window.renderDashboard=(function(o){ return function(){ var r=o.apply(this,arguments); all(); setTimeout(all,90); setTimeout(all,600); return r; }; })(window.renderDashboard);
+function all(now){ try{ css(); var sn=now===true&&document.querySelector('#dashboardSidebar>.nbsn'); if(!(sn&&sn.__k)) snow(); card(); date(); }catch(e){} }
+window.renderDashboard=(function(o){ return function(){ var r=o.apply(this,arguments); all(true); setTimeout(all,90); setTimeout(all,600); return r; }; })(window.renderDashboard);
 try{ renderDashboard=window.renderDashboard; }catch(e){}
 window.addEventListener('resize',function(){ setTimeout(all,120); });
 setTimeout(all,350); setTimeout(all,900); setInterval(function(){ var v=document.getElementById('view-dashboard'); if(v&&v.getClientRects().length) all(); },1500);
@@ -71926,6 +71941,76 @@ function hint(i){ var o=owner(i); if(!o) return; var h=i.nextElementSibling; if(
   else if(t==='civ'){ c='c'; m='ج — رقم جنسية أحوال مدنية ('+N.ar(k.length)+' من ١٢)'; } else m='✅ بطاقة وطنية موحدة (١٢ رقماً)';
   h.className='nbnid-h '+c; if(h.textContent!==m) h.textContent=m; }
 ['input','focusin'].forEach(function(ev){ document.addEventListener(ev,function(e){ try{ hint(e.target); }catch(x){} }); });
+})();
+</script>
+<style id="nbSt31Css">@media screen{
+#view-students{--sa:var(--skin-accent,#246a3d);--s1:#ffffff;--s2:#eef5ef;--n1:#e6f1e8;--n2:#d3e6d7;--q1:#d9eadd;--q2:#c4dcca;--sl:rgba(20,40,30,.13);--st:#142019;--sm:#0c2416}
+@supports (color:color(srgb 1 1 1)){#view-students{--s2:color-mix(in srgb,var(--sa) 8%,#fff);--n1:color-mix(in srgb,var(--sa) 12%,#fff);--n2:color-mix(in srgb,var(--sa) 21%,#fff);--q1:color-mix(in srgb,var(--sa) 19%,#fff);--q2:color-mix(in srgb,var(--sa) 29%,#fff);--sm:color-mix(in srgb,var(--sa) 45%,#04110a)}}
+html[data-ui-skin^="night"] #view-students,body.theme-dark #view-students{--s1:#1b2631;--s2:#22303d;--n1:#263a49;--n2:#2c4454;--q1:#2f4757;--q2:#365161;--sl:rgba(255,255,255,.13);--st:#eef4f8;--sm:#ffffff}
+#view-students .nbst-w{overflow:auto!important;overscroll-behavior-x:contain;max-height:var(--sh,none);padding:0!important;border:1px solid var(--sl);border-radius:16px;background-color:var(--s1);box-shadow:0 10px 28px rgba(15,35,25,.13);-webkit-overflow-scrolling:touch;scrollbar-gutter:auto}
+#view-students .nbst-w.v{overscroll-behavior-y:contain}
+#view-students .nbst-w::-webkit-scrollbar{height:14px;width:12px}#view-students .nbst-w::-webkit-scrollbar-thumb{background:rgba(100,116,139,.55);border-radius:8px;border:3px solid transparent;background-clip:padding-box}#view-students .nbst-w::-webkit-scrollbar-track{background:rgba(148,163,184,.15)}
+#view-students table.nbst.nbst.nbst{display:table!important;overflow:visible!important;border-collapse:separate!important;border-spacing:0!important;box-shadow:none!important;border-radius:0!important;background:none!important;min-width:100%;width:max-content}
+#view-students table.nbst.nbst.nbst>thead{position:static!important}
+#view-students table.nbst.nbst.nbst>thead>tr>th{position:sticky!important;top:0;z-index:3;box-sizing:border-box;padding:12px 13px;font-size:15px;font-weight:900;line-height:1.35;text-align:center;white-space:nowrap;color:#fff!important;-webkit-text-fill-color:#fff;border:0!important;border-inline-end:1px solid rgba(255,255,255,.17)!important;border-bottom:3px solid #e3bd55!important;background-color:var(--sa)!important;background-image:linear-gradient(180deg,rgba(0,0,0,.30),rgba(0,0,0,.48))!important}
+html[data-ui-skin^="night"] #view-students table.nbst.nbst.nbst>thead>tr>th,body.theme-dark #view-students table.nbst.nbst.nbst>thead>tr>th{background-image:linear-gradient(180deg,rgba(8,16,24,.66),rgba(8,16,24,.8))!important}
+#view-students table.nbst.nbst.nbst>thead>tr>th small{font-size:11px;opacity:.9}
+#studentsBody tr{--sr:var(--s1);--sn:var(--n1);--sq:var(--q1)}
+#studentsBody tr:nth-child(even){--sr:var(--s2);--sn:var(--n2);--sq:var(--q2)}
+#studentsBody tr.nb-drop-st{--sr:#fde4e4;--sn:#fbd3d3;--sq:#f8c4c4}
+html[data-ui-skin^="night"] #studentsBody tr.nb-drop-st,body.theme-dark #studentsBody tr.nb-drop-st{--sr:#4a2a2e;--sn:#5a3136;--sq:#65373c}
+#studentsBody tr td{background:var(--sr)!important}
+#view-students table.nbst.nbst.nbst>tbody>tr>td{box-sizing:border-box;padding:8px 13px;font-size:17px;font-weight:600;line-height:1.45;border:0!important;border-inline-end:1px solid var(--sl)!important;border-bottom:1px solid var(--sl)!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+#studentsBody tr td:not([class*="st-result"]):not([class*="nbnid-"]):not(.student-display-name){color:var(--st)}
+#view-students table.nbst.nbst.nbst>thead>tr>th:nth-child(1),#view-students table.nbst.nbst.nbst>tbody>tr>td:nth-child(1){position:sticky!important;right:0;width:var(--sw,56px);min-width:var(--sw,56px);max-width:var(--sw,56px);padding-inline:4px;text-align:center;overflow:hidden}
+#view-students table.nbst.nbst.nbst>thead>tr>th:nth-child(2),#view-students table.nbst.nbst.nbst>tbody>tr>td:nth-child(2){position:sticky!important;right:calc(var(--sw,56px) - 1px);min-width:170px;text-align:right;border-inline-end:3px solid var(--sa)!important;box-shadow:-9px 0 12px -9px rgba(0,0,0,.42)}
+#view-students table.nbst.nbst.nbst>tbody>tr>td:nth-child(1){z-index:2}#view-students table.nbst.nbst.nbst>tbody>tr>td:nth-child(2){z-index:1}
+#view-students table.nbst.nbst.nbst>thead>tr>th:nth-child(1){z-index:6;font-size:18px}#view-students table.nbst.nbst.nbst>thead>tr>th:nth-child(2){z-index:5;text-align:center;font-size:16.5px;border-inline-end-color:#e3bd55!important}
+#view-students #studentsBody>tr>td:nth-child(1).nbst-q,#view-students .nbst #studentsBody>tr>td:nth-child(1):nth-child(1){background:var(--sq)!important;color:var(--sm)!important;-webkit-text-fill-color:var(--sm)}
+#view-students table.nbst.nbst.nbst>tbody>tr>td:nth-child(1){font-size:19px;font-weight:900}
+#view-students .nbst #studentsBody>tr>td.student-display-name.student-display-name.student-display-name{background:var(--sn)!important}
+#view-students table.nbst.nbst.nbst>tbody>tr>td.student-display-name{font-size:18px;font-weight:900;padding-inline:13px 15px}
+#studentsBody#studentsBody#studentsBody#studentsBody tr.nb-drop-st td.student-display-name{background:var(--sn)!important}#studentsBody#studentsBody#studentsBody#studentsBody tr.nb-drop-st td:first-child{background:var(--sq)!important}#studentsBody#studentsBody#studentsBody#studentsBody tr.nb-drop-st td{background:var(--sr)!important}
+#studentsBody tr td.student-display-name:not(.nb214-same):not(.nb214-other){color:var(--sm)!important;-webkit-text-fill-color:var(--sm)}
+#view-students .nbst-w.n table.nbst.nbst.nbst>tbody>tr>td:nth-child(2){min-width:0;width:var(--nm,170px);max-width:var(--nm,170px);white-space:normal;overflow-wrap:anywhere;line-height:1.35}#view-students .nbst-w.n table.nbst.nbst.nbst>thead>tr>th:nth-child(2){min-width:0;width:var(--nm,170px);max-width:var(--nm,170px)}
+#view-students .nbst-w.n{--sw:42px}#view-students .nbst-w.n table.nbst.nbst.nbst>tbody>tr>td:nth-child(2){padding-inline:8px;font-size:17px}#view-students .nbst-w.n table.nbst.nbst.nbst>tbody>tr>td:nth-child(1){font-size:17px}
+html.nbmo-on #view-students .nbst-w{--sw:78px}
+#view-students .nbst :is(input.st-reg-input,input.nbpg-in){font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;padding:6px 8px;min-height:36px;box-sizing:border-box;color:var(--st);-webkit-text-fill-color:var(--st);width:132px;field-sizing:content;min-width:104px;max-width:280px}
+#view-students .nbst input.nbpg-in{width:80px;min-width:74px}#view-students .nbst input.nbexn-in{width:150px;min-width:136px}
+#view-students .nbst :is(input.nb-ps-in,input.nb189-nt-in){font-size:16px;font-weight:700;min-height:36px;padding:6px 10px;color:var(--st);-webkit-text-fill-color:var(--st);width:auto;field-sizing:content;min-width:180px;max-width:420px}
+@supports (field-sizing:content){#view-students .nbst.nbst :is(input.st-reg-input,input.nbpg-in,input.nbexn-in){width:auto}}
+@supports not (field-sizing:content){#view-students .nbst :is(input.nb-ps-in,input.nb189-nt-in){width:220px}}
+#view-students .nbst :is(input.st-reg-input,input.nbpg-in,input.nb-ps-in,input.nb189-nt-in)::placeholder{-webkit-text-fill-color:currentColor;opacity:.5}
+#view-students .nbst :is(select.nb157-gs,button.nb-fy-btn,select.nb-fy-sel){font-size:16px;font-weight:800;min-height:36px;max-width:none}
+#view-students .nbst .student-tool-btn{width:36px;height:36px;font-size:16px}
+#view-students .nbst .nb-ie-in{font-size:17px}
+}
+</style>
+<script>
+/* ===== nb-v2.1.31: جدول بيانات الطلاب — تثبيت بالأنماط وحدها (بلا قياس لكل خلية)، خط أوضح، وحقل الاسم مميز. للشاشة فقط ===== */
+(function(){
+'use strict';
+var RAF=0, LAST='';
+function fit(force){
+  RAF=0; var t=document.querySelector('#view-students table.nbst'), w=t&&t.parentElement; if(!w||!w.clientWidth) return;
+  var a=document.activeElement; if(!force&&a&&w.contains(a)&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) return;   /* لوحة المفاتيح مفتوحة: لا يقفز الجدول أثناء الكتابة */
+  var r=w.getBoundingClientRect(), k=w.offsetWidth?r.width/w.offsetWidth:1; if(!(k>0)) k=1;
+  var top=Math.max(0,r.top+(window.scrollY||0)), vh=window.innerHeight, h=Math.max(300,Math.round((vh-Math.min(top,vh*.45)-24)/k)), cw=w.clientWidth, was=w.classList.contains('n');
+  var th=t.tHead&&t.tHead.rows[0]&&t.tHead.rows[0].cells[1]; if(was) w.classList.remove('n');
+  var nw=th?th.offsetWidth:0, n=nw+56>cw*.55, full=t.offsetHeight;
+  w.style.setProperty('--sh',h+'px'); w.classList.toggle('v',full>h+4);
+  if(n){ w.style.setProperty('--nm',Math.max(96,Math.min(230,Math.round(cw*.43)))+'px'); w.classList.add('n'); }
+}
+function soon(){ if(!RAF) RAF=requestAnimationFrame(function(){ fit(false); }); }
+window.nbStudentsTableFit=function(){ fit(true); };
+if(typeof window.renderStudentRows==='function'){
+  window.renderStudentRows=(function(o){ return function(){ var w=document.querySelector('#view-students .nbst-w'), x=w?w.scrollLeft:0, y=w?w.scrollTop:0, r=o.apply(this,arguments);
+    try{ var n=document.querySelector('#view-students .nbst-w'); if(n&&n===w&&(x||y)){ if(n.scrollTop!==y) n.scrollTop=y; if(n.scrollLeft!==x) n.scrollLeft=x; } }catch(e){} soon(); return r; }; })(window.renderStudentRows);
+  try{ renderStudentRows=window.renderStudentRows; }catch(e){}
+}
+var W=window.innerWidth, T=0; window.addEventListener('resize',function(){ clearTimeout(T); T=setTimeout(soon,150); });
+try{ new MutationObserver(function(){ setTimeout(soon,80); }).observe(document.documentElement,{attributes:true,attributeFilter:['data-app-font']}); }catch(e){}
+try{ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(soon); }catch(e){}
 })();
 </script>
 </body>
