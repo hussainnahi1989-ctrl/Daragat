@@ -27,6 +27,7 @@ self.addEventListener("install", e => {
       for(const req of await oc.keys()){ if(!(await c.match(req))){ const r = await oc.match(req); if(r) await c.put(req, r); } }
     }
     await Promise.all(CORE.map(async u => {
+      if(await c.match(u)) return;                                            // 2.1.36: موجود على الجهاز: لا يُنزَّل مرتين (فحص التحديث يتكفل بالجديد)
       try{ const r = await fetch(new Request(u, {cache: "reload"})); if(r && r.ok){ if(u === "./" || u === "./index.html"){ const nv = await appVer(r), cv = await appVer(await c.match(u)); if(cv && (!nv || cmpVer(nv, cv) < 0)) return; } await c.put(u, r.clone()); if(u === "./index.html") await setMeta("index", verOf(r)); } }catch(err){}
     }));
   })());
@@ -40,6 +41,20 @@ self.addEventListener("activate", e => {
   ]));
 });
 
+/* 2.1.36: قراءة النسخة الجديدة على دفعات وإخبار البرنامج بما نُزِّل (لعرض النسبة) */
+async function tell(m){ try{ (await self.clients.matchAll({type: "window", includeUncontrolled: true})).forEach(cl => cl.postMessage(m)); }catch(e){} }
+async function readAll(res){
+  const h = {"content-type": res.headers.get("content-type") || "text/html; charset=utf-8"};
+  for(const k of ["etag", "last-modified"]){ const v = res.headers.get(k); if(v) h[k] = v; }
+  if(!res.body || !res.body.getReader) return {res, ver: await appVer(res)};
+  const t = res.headers.get("content-encoding") ? 0 : +res.headers.get("content-length") || 0, rd = res.body.getReader(), parts = [];
+  let g = 0, last = 0;
+  for(;;){ const x = await rd.read(); if(x.done) break; parts.push(x.value); g += x.value.length; if(Date.now() - last > 300){ last = Date.now(); tell({type: "nb-upd-p", g, t}); } }
+  await tell({type: "nb-upd-p", g, t, end: 1});
+  const b = new Blob(parts, {type: h["content-type"]}), m = /const APP_VERSION = "([\d.]+)"/.exec(await b.text());
+  return {res: new Response(b, {status: 200, headers: h}), ver: m ? m[1] : ""};
+}
+
 let checking = null;
 async function checkForUpdate(){
   if(checking) return checking;
@@ -49,10 +64,11 @@ async function checkForUpdate(){
       if(!head || !head.ok) return false;
       const now = verOf(head), saved = await getMeta("index");
       if(now && saved && now === saved) return false;          // لا يوجد تحديث: لا تنزيل
-      const full = await fetch(new Request("./index.html", {cache: "no-store"}));
-      if(!full || !full.ok) return false;
+      const net = await fetch(new Request("./index.html", {cache: "no-store"}));
+      if(!net || !net.ok) return false;
+      const {res: full, ver: nv} = await readAll(net);
       const c = await caches.open(CACHE);
-      const nv = await appVer(full), cv = await appVer(await c.match("./index.html"));
+      const cv = await appVer(await c.match("./index.html"));
       if(cv && (!nv || cmpVer(nv, cv) < 0)) return false;       // نسخة أقدم أو صفحة غير البرنامج: لا تُحفظ
       await c.put("./index.html", full.clone());
       await c.put("./", full.clone());
